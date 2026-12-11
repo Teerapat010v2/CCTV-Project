@@ -1,0 +1,156 @@
+﻿#Requires -Version 5.1
+# Guru IT Vision - หน้าต่างติดตั้งสำหรับ Windows (เรียก install.ps1 ให้ทำงานจริง)
+Add-Type -AssemblyName System.Windows.Forms
+Add-Type -AssemblyName System.Drawing
+[System.Windows.Forms.Application]::EnableVisualStyles()
+$here = $PSScriptRoot
+$existing = Join-Path $env:ProgramData 'GuruITVision\config\install.json'
+$upgrade = Test-Path $existing
+
+$font = New-Object System.Drawing.Font('Segoe UI', 10)
+$form = New-Object System.Windows.Forms.Form
+$form.Text = 'Guru IT Vision — ติดตั้ง'
+$form.ClientSize = New-Object System.Drawing.Size(600, 640)
+$form.StartPosition = 'CenterScreen'
+$form.FormBorderStyle = 'FixedDialog'
+$form.MaximizeBox = $false
+$form.Font = $font
+$form.BackColor = [System.Drawing.Color]::White
+
+function Add-Label($text, $x, $y, $w = 540, $bold = $false, $color = $null) {
+  $l = New-Object System.Windows.Forms.Label
+  $l.Text = $text; $l.Location = New-Object System.Drawing.Point($x, $y); $l.Size = New-Object System.Drawing.Size($w, 24)
+  if ($bold) { $l.Font = New-Object System.Drawing.Font('Segoe UI Semibold', 11) }
+  if ($color) { $l.ForeColor = $color }
+  $form.Controls.Add($l); return $l
+}
+function Add-Text($x, $y, $w, $text = '', $pass = $false) {
+  $t = New-Object System.Windows.Forms.TextBox
+  $t.Location = New-Object System.Drawing.Point($x, $y); $t.Size = New-Object System.Drawing.Size($w, 26); $t.Text = $text
+  if ($pass) { $t.UseSystemPasswordChar = $true }
+  $form.Controls.Add($t); return $t
+}
+
+$band = New-Object System.Windows.Forms.Panel
+$band.Location = New-Object System.Drawing.Point(0, 0); $band.Size = New-Object System.Drawing.Size(600, 74)
+$band.BackColor = [System.Drawing.Color]::FromArgb(6, 104, 211)
+$form.Controls.Add($band)
+$title = New-Object System.Windows.Forms.Label
+$title.Text = 'Guru IT Vision'; $title.ForeColor = [System.Drawing.Color]::White
+$title.Font = New-Object System.Drawing.Font('Segoe UI Semibold', 18); $title.Location = New-Object System.Drawing.Point(20, 8); $title.AutoSize = $true
+$band.Controls.Add($title)
+$sub = New-Object System.Windows.Forms.Label
+$sub.Text = 'ระบบดูกล้องวงจรปิดทุกยี่ห้อ ใช้ได้ทั้งใน LAN และออนไลน์'; $sub.ForeColor = [System.Drawing.Color]::FromArgb(220, 235, 255)
+$sub.Location = New-Object System.Drawing.Point(22, 44); $sub.AutoSize = $true
+$band.Controls.Add($sub)
+
+$y = 90
+if ($upgrade) {
+  Add-Label 'พบการติดตั้งเดิมในเครื่องนี้ — จะอัปเกรดโดยเก็บผู้ใช้ กล้อง และภาพบันทึกไว้' 20 $y 560 $true ([System.Drawing.Color]::FromArgb(31, 157, 85)) | Out-Null
+  $y += 34
+}
+Add-Label 'โฟลเดอร์ติดตั้งโปรแกรม' 20 $y | Out-Null
+$tInstall = Add-Text 20 ($y + 26) 450 (Join-Path $env:ProgramFiles 'Guru IT Vision')
+$tInstall.Enabled = -not $upgrade
+$y += 66
+Add-Label 'โฟลเดอร์เก็บภาพบันทึก (แนะนำให้เป็นดิสก์แยก เช่น D:\Recordings)' 20 $y | Out-Null
+$defRec = if (Test-Path 'D:\') { 'D:\GuruITVision\Recordings' } else { Join-Path $env:ProgramData 'GuruITVision\recordings' }
+$tRec = Add-Text 20 ($y + 26) 450 $defRec
+$tRec.Enabled = -not $upgrade
+$btn = New-Object System.Windows.Forms.Button
+$btn.Text = 'เลือก…'; $btn.Location = New-Object System.Drawing.Point(480, ($y + 25)); $btn.Size = New-Object System.Drawing.Size(100, 28)
+$btn.Enabled = -not $upgrade
+$btn.Add_Click({
+  $d = New-Object System.Windows.Forms.FolderBrowserDialog
+  if ($d.ShowDialog() -eq 'OK') { $tRec.Text = Join-Path $d.SelectedPath 'GuruITVision\Recordings' }
+})
+$form.Controls.Add($btn)
+$y += 66
+
+$tUser = $null; $tPass = $null; $tPass2 = $null; $tPort = $null
+if (-not $upgrade) {
+  Add-Label 'ผู้ดูแลระบบ (Admin) สำหรับเข้าหน้าเว็บ' 20 $y 400 $true | Out-Null
+  Add-Label 'ชื่อผู้ใช้' 20 ($y + 30) 120 | Out-Null
+  $tUser = Add-Text 150 ($y + 28) 200 'admin'
+  Add-Label 'รหัสผ่าน (8 ตัวขึ้นไป)' 20 ($y + 62) 130 | Out-Null
+  $tPass = Add-Text 150 ($y + 60) 200 '' $true
+  Add-Label 'ยืนยันรหัสผ่าน' 20 ($y + 94) 130 | Out-Null
+  $tPass2 = Add-Text 150 ($y + 92) 200 '' $true
+  Add-Label 'พอร์ตเว็บ' 380 ($y + 30) 80 | Out-Null
+  $tPort = Add-Text 470 ($y + 28) 80 '18080'
+  $y += 132
+}
+
+function Add-Check($text, $checked = $true) {
+  $c = New-Object System.Windows.Forms.CheckBox
+  $c.Text = $text; $c.Checked = $checked; $c.Location = New-Object System.Drawing.Point(20, $script:y); $c.Size = New-Object System.Drawing.Size(560, 26)
+  $form.Controls.Add($c); $script:y += 28; return $c
+}
+$cFfmpeg = Add-Check 'ติดตั้ง FFmpeg สำหรับบันทึกวิดีโอ (ดาวน์โหลด ~100 MB)'
+$cAi = Add-Check 'ติดตั้ง AI ตรวจจับคน / รถ / สัตว์ (ดาวน์โหลด ~150 MB)'
+$cFw = Add-Check 'เปิดไฟร์วอลล์ให้เครื่องอื่นในเครือข่ายเข้าได้ (เฉพาะ Private / Domain)'
+$y += 6
+
+$bar = New-Object System.Windows.Forms.ProgressBar
+$bar.Location = New-Object System.Drawing.Point(20, $y); $bar.Size = New-Object System.Drawing.Size(560, 10); $bar.Style = 'Marquee'; $bar.Visible = $false
+$form.Controls.Add($bar)
+$log = New-Object System.Windows.Forms.TextBox
+$log.Multiline = $true; $log.ReadOnly = $true; $log.ScrollBars = 'Vertical'; $log.Font = New-Object System.Drawing.Font('Consolas', 9)
+$log.Location = New-Object System.Drawing.Point(20, ($y + 16)); $log.Size = New-Object System.Drawing.Size(560, 90)
+$form.Controls.Add($log)
+$y += 116
+
+$go = New-Object System.Windows.Forms.Button
+$go.Text = if ($upgrade) { 'อัปเกรด' } else { 'ติดตั้ง' }
+$go.Location = New-Object System.Drawing.Point(400, $y); $go.Size = New-Object System.Drawing.Size(180, 38)
+$go.BackColor = [System.Drawing.Color]::FromArgb(6, 104, 211); $go.ForeColor = [System.Drawing.Color]::White; $go.FlatStyle = 'Flat'
+$form.Controls.Add($go)
+$form.ClientSize = New-Object System.Drawing.Size(600, ($y + 58))
+
+$script:proc = $null
+$logFile = Join-Path ([IO.Path]::GetTempPath()) 'giv-setup.log'
+$timer = New-Object System.Windows.Forms.Timer
+$timer.Interval = 600
+$timer.Add_Tick({
+  if (Test-Path $logFile) {
+    try {
+      $text = [IO.File]::ReadAllText($logFile, [Text.Encoding]::UTF8)
+      if ($text.Length -ne $log.Text.Length) { $log.Text = $text; $log.SelectionStart = $log.Text.Length; $log.ScrollToCaret() }
+    } catch { }
+  }
+  if ($script:proc -and $script:proc.HasExited) {
+    $timer.Stop(); $bar.Visible = $false
+    if ($script:proc.ExitCode -eq 0) {
+      $go.Text = 'เปิดโปรแกรม'; $go.Enabled = $true
+      $go.Tag = 'open'
+      [System.Windows.Forms.MessageBox]::Show('ติดตั้งเสร็จแล้ว กด "เปิดโปรแกรม" เพื่อเข้าใช้งาน', 'Guru IT Vision') | Out-Null
+    } else {
+      $go.Text = 'ลองใหม่'; $go.Enabled = $true
+      [System.Windows.Forms.MessageBox]::Show('ติดตั้งไม่สำเร็จ ดูข้อความด้านล่าง แล้วกด "ลองใหม่"', 'Guru IT Vision') | Out-Null
+    }
+  }
+})
+
+$go.Add_Click({
+  if ($go.Tag -eq 'open') {
+    $port = if ($tPort) { $tPort.Text } else { (Get-Content $existing -Raw | ConvertFrom-Json).webPort }
+    Start-Process "http://localhost:$port"; $form.Close(); return
+  }
+  if (-not $upgrade) {
+    if ($tUser.Text -notmatch '^[A-Za-z0-9._-]{3,32}$') { [System.Windows.Forms.MessageBox]::Show('ชื่อผู้ใช้ใช้ได้เฉพาะ a-z 0-9 . _ - ยาว 3-32 ตัว'); return }
+    if ($tPass.Text.Length -lt 8) { [System.Windows.Forms.MessageBox]::Show('รหัสผ่านต้องยาวอย่างน้อย 8 ตัว'); return }
+    if ($tPass.Text -ne $tPass2.Text) { [System.Windows.Forms.MessageBox]::Show('รหัสผ่านสองช่องไม่ตรงกัน'); return }
+    if ($tPort.Text -notmatch '^\d{2,5}$') { [System.Windows.Forms.MessageBox]::Show('พอร์ตไม่ถูกต้อง'); return }
+  }
+  $go.Enabled = $false; $bar.Visible = $true; $log.Text = ''
+  $yn = { param($c) if ($c.Checked) { 'yes' } else { 'no' } }
+  $argList = @('-InstallDir', "'$($tInstall.Text)'", '-RecordingsDir', "'$($tRec.Text)'",
+    '-Ffmpeg', (& $yn $cFfmpeg), '-Ai', (& $yn $cAi), '-Firewall', (& $yn $cFw))
+  if (-not $upgrade) { $argList += @('-WebPort', $tPort.Text, '-AdminUser', "'$($tUser.Text)'"); $env:GIV_SETUP_ADMIN_PASS = $tPass.Text }
+  $cmd = "[Console]::OutputEncoding=[Text.Encoding]::UTF8; & '$(Join-Path $here 'install.ps1')' $($argList -join ' ') -NoRegistry:`$false; exit `$LASTEXITCODE"
+  $script:proc = Start-Process powershell.exe -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', $cmd) `
+    -WindowStyle Hidden -PassThru -RedirectStandardOutput $logFile -RedirectStandardError (Join-Path ([IO.Path]::GetTempPath()) 'giv-setup.err')
+  $env:GIV_SETUP_ADMIN_PASS = $null
+  $timer.Start()
+})
+[void]$form.ShowDialog()
