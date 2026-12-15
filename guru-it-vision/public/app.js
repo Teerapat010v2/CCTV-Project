@@ -42,7 +42,7 @@ let timers = [];
 
 /* ------------------------------------------------------------ utilities */
 function applyTheme() {
-  document.documentElement.dataset.theme = localStorage.giv_theme || 'auto';
+  document.documentElement.dataset.theme = localStorage.giv_theme || 'dark'; // monitoring apps default to dark
 }
 applyTheme();
 
@@ -246,7 +246,7 @@ function connectionInfo() {
 
 function renderShell() {
   document.title = state.me.appName;
-  const theme = localStorage.giv_theme || 'auto';
+  const theme = localStorage.giv_theme || 'dark';
   $('#root').innerHTML = `
     <div class="shell">
       <header class="appbar">
@@ -279,7 +279,7 @@ function renderShell() {
   $('[data-act="pane-close"]').onclick = closePane;
   $('#pane').addEventListener('click', e => { if (e.target.closest('a')) closePane(); });
   $('[data-act="theme"]').onclick = e => {
-    const next = THEME_NEXT[localStorage.giv_theme || 'auto'];
+    const next = THEME_NEXT[localStorage.giv_theme || 'dark'];
     localStorage.giv_theme = next; applyTheme();
     e.currentTarget.title = `โหมดสี: ${THEME_NAME[next]} (กดเพื่อเปลี่ยน)`;
     toast(`โหมดสี: ${THEME_NAME[next]}`);
@@ -511,27 +511,27 @@ function drawLive() {
   const visible = cams.slice(state.page * per, state.page * per + per);
 
   view.innerHTML = `
-    <div class="toolbar">
-      ${zones.length > 1 ? `<div class="chips">${['', ...zones].map(z =>
-        `<button class="pill ${state.zone === z ? 'on' : ''}" data-zone="${esc(z)}">${z ? esc(z) : 'ทุกโซน'}</button>`).join('')}</div>` : ''}
+    ${zones.length > 1 ? `<div class="chips site-chips">${['', ...zones].map(z =>
+      `<button class="pill ${state.zone === z ? 'on' : ''}" data-zone="${esc(z)}">${z ? esc(z) : 'ทุกโซน'}</button>`).join('')}</div>` : ''}
+    <div class="grid g${per}"></div>
+    <div class="livebar">
+      <div class="seg" title="จำนวนช่องต่อหน้า">${layoutButtons()}</div>
       <div class="spacer"></div>
       ${pages > 1 ? `<button class="icon-btn" data-page="-1" aria-label="หน้าก่อน">${ICON.prev}</button>
         <span class="muted">${state.page + 1}/${pages}</span>
         <button class="icon-btn" data-page="1" aria-label="หน้าถัดไป">${ICON.chev}</button>` : ''}
-      <div class="seg" title="จำนวนช่องต่อหน้า">${layoutButtons()}</div>
       <div class="seg" title="คุณภาพภาพ">
         <button data-q="sub" class="${state.quality === 'sub' ? 'on' : ''}">SD</button>
         <button data-q="main" class="${state.quality === 'main' ? 'on' : ''}">HD</button>
       </div>
-    </div>
-    <div class="grid g${per}"></div>`;
+    </div>`;
 
   const grid = $('.grid', view);
   for (const cam of visible) {
     const t = document.createElement('div');
     t.className = 'tile';
     t.dataset.id = cam.id;
-    t.innerHTML = `<div class="tile-label"><span class="dot ${dotClass(cam.online, cam.problem)}"></span>${esc(cam.name)}</div>`;
+    t.innerHTML = `<div class="tile-label"><span class="dot ${dotClass(cam.online, cam.problem)}"></span>${esc(cam.name)}</div><span class="tile-badge">${pickStream(cam, state.quality).q === 'main' ? 'HD' : 'SD'}</span>`;
     t.onclick = () => { location.hash = '#/view/' + encodeURIComponent(cam.id); };
     grid.append(t);
     if (cam.problem) t.insertAdjacentHTML('beforeend', problemHtml(cam.problem));
@@ -2201,7 +2201,7 @@ async function renderAudit() {
 async function renderMe() {
   setTitle('ตั้งค่า');
   const view = $('#view');
-  const theme = localStorage.giv_theme || 'auto';
+  const theme = localStorage.giv_theme || 'dark';
   const isAdmin = state.me.role === 'admin';
   view.innerHTML = `
     <div class="section">

@@ -30,38 +30,38 @@
   color-scheme: light;
 }
 :root[data-theme="dark"] {
-  --accent: #2f78c4;
+  --accent: #2b73e0;
   --ok: #4cb782;
   --bad: #ef6b60;
   --warn: #d9a441;
-  --appbar-bg: #0e141a;
-  --bg: #12181e;
-  --surface: #1a222a;
-  --surface-2: #222c36;
-  --line: #2e3945;
+  --appbar-bg: #0f1114;
+  --bg: #15181c;
+  --surface: #1e2227;
+  --surface-2: #272c33;
+  --line: #2f353d;
   --text: #e8edf2;
   --muted: #98a6b3;
   --hover: rgba(255, 255, 255, .07);
   --select: rgba(90, 160, 230, .18);
-  --accent-soft: #6aaee9;
+  --accent-soft: #5b9cf5;
   color-scheme: dark;
 }
 @media (prefers-color-scheme: dark) {
   :root[data-theme="auto"] {
-    --accent: #2f78c4;
+    --accent: #2b73e0;
     --ok: #4cb782;
     --bad: #ef6b60;
     --warn: #d9a441;
-    --appbar-bg: #0e141a;
-    --bg: #12181e;
-    --surface: #1a222a;
-    --surface-2: #222c36;
-    --line: #2e3945;
+    --appbar-bg: #0f1114;
+    --bg: #15181c;
+    --surface: #1e2227;
+    --surface-2: #272c33;
+    --line: #2f353d;
     --text: #e8edf2;
     --muted: #98a6b3;
     --hover: rgba(255, 255, 255, .07);
     --select: rgba(90, 160, 230, .18);
-    --accent-soft: #6aaee9;
+    --accent-soft: #5b9cf5;
     color-scheme: dark;
   }
 }
@@ -274,15 +274,30 @@ svg { width: 22px; height: 22px; flex: none; }
 /* the player must never swallow a tap on a tile (taps open the camera) */
 .tile video-stream, .tile video, .tile-msg { pointer-events: none; }
 video-stream .info, video-stream > div:not(:first-child) { display: none !important; }
+/* camera name sits top-left like an NVR overlay */
 .tile-label {
-  position: absolute; left: 0; right: 0; bottom: 0; z-index: 2; padding: 16px 10px 6px; font-size: 12px; font-weight: 600;
+  position: absolute; left: 0; right: 0; top: 0; z-index: 2; padding: 6px 10px 16px; font-size: 12px; font-weight: 600;
   display: flex; align-items: center; gap: 6px; pointer-events: none;
-  background: linear-gradient(transparent, rgba(0, 0, 0, .7));
+  background: linear-gradient(rgba(0, 0, 0, .7), transparent);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
-.g16 .tile-label, .g9 .tile-label { font-size: 11px; padding-top: 10px; }
+.g16 .tile-label, .g9 .tile-label { font-size: 11px; }
+.tile-badge { position: absolute; right: 8px; top: 6px; z-index: 2; padding: 1px 6px; border-radius: 3px; background: rgba(0, 0, 0, .55); color: #dfe6ee; font-size: 11px; font-weight: 700; pointer-events: none; }
+.tile:hover { outline: 2px solid var(--accent-soft); outline-offset: -2px; }
 .tile-msg { position: absolute; inset: 0; display: grid; place-items: center; font-size: 13px; color: #b6bfc9; text-align: center; padding: 8px 8px 26px; z-index: 1; }
 .tile-msg.bad { color: #ff9b92; font-weight: 600; }
+
+/* bottom control bar under the live grid, like an NVR client */
+.livebar {
+  position: sticky; bottom: -24px; z-index: 3; display: flex; align-items: center; gap: 8px;
+  margin: auto -20px -24px; padding: 8px 20px; background: var(--surface); border-top: 1px solid var(--line);
+}
+.livebar .spacer { flex: 1; }
+/* keep the bar pinned to the bottom of the content area even when the grid is short */
+.view:has(> .livebar) { display: flex; flex-direction: column; }
+.view:has(> .livebar) > * { flex: none; }
+.view:has(> .livebar) > .grid { margin-bottom: 12px; }
+@media (max-width: 760px) { .livebar { margin: auto -10px -16px; padding: 8px 10px; bottom: -16px; } }
 
 /* playback */
 .pb-cam { max-width: 260px; }
