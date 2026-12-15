@@ -43,7 +43,8 @@ function readToken(token) {
   const [payload, sig] = token.split('.');
   if (!payload || !sig) return null;
   const expected = sign(payload);
-  if (sig.length !== expected.length || !crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expected))) return null;
+  const a = Buffer.from(sig), b = Buffer.from(expected); // compare bytes: a multi-byte cookie must not make timingSafeEqual throw
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
   let d;
   try { d = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')); } catch { return null; }
   if (!d || typeof d.e !== 'number' || d.e < Date.now()) return null;

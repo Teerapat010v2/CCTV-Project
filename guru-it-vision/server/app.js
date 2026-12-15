@@ -360,7 +360,7 @@ const resync = () => go2rtc.sync(desiredStreams()).then(() => {
   detect.sync(detectWanted());
   recorder.sync(recordWanted());
   warmer.sync(go2rtc.BASE, warmWanted());
-});
+}).catch(e => console.error('[resync]', e.message));
 
 // ---------------------------------------------------------------- remote sites
 const siteOnline = new Map(); // siteId -> true/false
@@ -471,6 +471,7 @@ function proxyRemote(req, res, site, pathAndQuery) {
     r.pipe(res);
   });
   up.on('timeout', () => up.destroy(new Error('timeout')));
+  res.on('close', () => up.destroy());
   up.on('error', () => {
     if (!res.headersSent) send(res, 502, { error: `เชื่อมต่อ "${site.name}" ไม่ได้ (ออฟไลน์?)` });
     else res.destroy();
@@ -494,6 +495,7 @@ function proxyLocalStream(req, res, targetPath) {
     if (!res.headersSent) send(res, 502, { error: 'เชื่อมต่อระบบสตรีมไม่ได้' });
     else res.destroy();
   });
+  res.on('close', () => up.destroy());
   up.end();
 }
 
@@ -577,13 +579,13 @@ function handleUpgrade(req, socket, head) {
 // ---------------------------------------------------------------- API
 async function login(req, res) {
   const ip = clientIp(req);
-  if (auth.isLocked(ip)) fail(429, 'ใส่รหัสผิดหลายครั้ง กรุณารอ 5 นาที');
   const body = await readJson(req);
+  if (auth.isLocked(ip)) fail(429, 'ใส่รหัสผิดหลายครั้ง กรุณารอ 5 นาที');
+  auth.recordFail(ip); // counted before the slow check so a burst of parallel tries cannot all slip through; cleared on success
   const username = String(body.username || '').trim().toLowerCase().slice(0, 32);
   const user = store.findUser(username);
   const ok = await auth.verifyPassword(String(body.password || ''), user && user.hash);
   if (!user || !ok) {
-    auth.recordFail(ip);
     audit.log({ type: 'login-failed', user: username, ip });
     fail(401, 'ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง');
   }
@@ -902,7 +904,7 @@ async function api(req, res, url, me) {
       if (prev.info && prev.host === d.host) d.info = prev.info;
       loginState.delete(d.id); // edited: check the (maybe new) password again
       await autoDetect(d);
-      store.setDevices(list.map(x => (x.id === d.id ? d : x)));
+      store.setDevices(store.devices().map(x => (x.id === d.id ? d : x))); // re-read: the list may have changed during the awaits above
       audit.log({ type: 'device-edit', ...who, site: LOCAL, device: d.name });
       await checkDevice(d);
       resync();
@@ -1103,6 +1105,7 @@ async function api(req, res, url, me) {
     if (store.findUser(username)) fail(409, 'มีชื่อผู้ใช้นี้แล้ว');
     const role = b.role === 'admin' ? 'admin' : 'viewer';
     const hash = await auth.hashPassword(auth.validatePassword(b.password));
+    if (store.findUser(username)) fail(409, 'มีชื่อผู้ใช้นี้แล้ว'); // a parallel request may have added it while hashing
     const user = { username, role, sites: normalizeUserSites(b.sites), hash, ver: 0 };
     store.setUsers([...store.users(), user]);
     audit.log({ type: 'user-add', ...who, target: username, role });
@@ -1115,10 +1118,14 @@ async function api(req, res, url, me) {
     if (!target) fail(404, 'ไม่พบผู้ใช้');
     if (m === 'PUT') {
       const b = await readJson(req);
-      const next = { ...target };
+      const newHash = b.password ? await auth.hashPassword(auth.validatePassword(b.password)) : null;
+      const list = store.users(); // re-read after the slow hash
+      const cur = list.find(u => u.username === target.username);
+      if (!cur) fail(404, 'ไม่พบผู้ใช้');
+      const next = { ...cur };
       if (b.role) next.role = b.role === 'admin' ? 'admin' : 'viewer';
       if (b.sites !== undefined) next.sites = normalizeUserSites(b.sites);
-      if (b.password) { next.hash = await auth.hashPassword(auth.validatePassword(b.password)); next.ver = (next.ver || 0) + 1; }
+      if (newHash) { next.hash = newHash; next.ver = (next.ver || 0) + 1; }
       const updated = list.map(u => (u.username === target.username ? next : u));
       if (adminCount(updated) < 1) fail(400, 'ต้องมีผู้ดูแลระบบอย่างน้อย 1 คน');
       store.setUsers(updated);
@@ -1152,7 +1159,7 @@ function serveFileRange(req, res, file, contentType = 'video/mp4') {
   const headers = { 'Content-Type': contentType, 'Accept-Ranges': 'bytes', 'Cache-Control': 'no-store' };
   if (!m || (m[1] === '' && m[2] === '')) {
     res.writeHead(200, { ...headers, 'Content-Length': size });
-    return fs.createReadStream(file).pipe(res);
+    return pipeFile(fs.createReadStream(file), res);
   }
   let start = m[1] === '' ? size - Number(m[2]) : Number(m[1]);
   let end = m[1] !== '' && m[2] !== '' ? Number(m[2]) : size - 1;
@@ -1160,8 +1167,11 @@ function serveFileRange(req, res, file, contentType = 'video/mp4') {
   end = Math.min(size - 1, end);
   if (start > end) { res.writeHead(416, { 'Content-Range': `bytes */${size}` }); return res.end(); }
   res.writeHead(206, { ...headers, 'Content-Range': `bytes ${start}-${end}/${size}`, 'Content-Length': end - start + 1 });
-  fs.createReadStream(file, { start, end }).pipe(res);
+  pipeFile(fs.createReadStream(file, { start, end }), res);
 }
+
+// pipe() alone leaks the file handle when the client leaves and crashes on a read error
+function pipeFile(src, res) { require('node:stream').pipeline(src, res, () => {}); }
 
 function camLabel(camId) {
   const c = cameraList().find(x => x.id === camId);
@@ -1215,6 +1225,7 @@ async function recordingsApi(req, res, url, me, who) {
     });
     const ff = spawn(recorder.FFMPEG, ['-hide_banner', '-loglevel', 'error', '-nostdin', '-f', 'concat', '-safe', '0', '-i', list,
       '-c', 'copy', '-movflags', 'frag_keyframe+empty_moov', '-f', 'mp4', 'pipe:1'], { stdio: ['ignore', 'pipe', 'ignore'] });
+    ff.on('error', () => res.destroy());
     ff.stdout.pipe(res);
     const done = () => { fs.rm(list, () => {}); };
     ff.on('close', done);
@@ -1296,7 +1307,7 @@ function serveStatic(req, res, pathname) {
       if (err || !st.isFile()) return send(res, 404, { error: 'Not Found' });
       res.writeHead(200, { 'Content-Type': f.endsWith('.json') ? 'application/json' : 'application/gzip', 'Content-Length': st.size, 'Cache-Control': 'no-cache' });
       if (req.method === 'HEAD') return res.end();
-      fs.createReadStream(f).pipe(res);
+      pipeFile(fs.createReadStream(f), res);
     });
   }
   let rel;
@@ -1313,7 +1324,7 @@ function serveStatic(req, res, pathname) {
       'Cache-Control': 'no-cache', // small files on a LAN; always fresh after an upgrade
     });
     if (req.method === 'HEAD') return res.end();
-    fs.createReadStream(file).pipe(res);
+    pipeFile(fs.createReadStream(file), res);
   });
 }
 
@@ -1340,13 +1351,22 @@ const server = http.createServer(async (req, res) => {
 });
 server.on('upgrade', handleUpgrade);
 
+// a stray rejection in one camera job must not take every camera down
+process.on('unhandledRejection', e => console.error('[unhandled]', e && e.message));
+process.on('uncaughtException', e => console.error('[uncaught]', e && e.stack));
+
 server.listen(PORT, LISTEN, () => {
   console.log(`${store.settings().appName} v${pkg.version} listening on http://${LISTEN}:${PORT}`);
   console.log(`data dir: ${store.DATA_DIR} | stream engine: ${go2rtc.BASE}`);
   if (!store.users().length) console.warn('No users yet. Create one with: node server/cli.js set-user admin admin');
 });
 
-const checkAll = () => Promise.all([...store.devices().map(checkDevice), ...store.sites().map(checkSite)]);
+let checking = false;
+const checkAll = () => {
+  if (checking) return Promise.resolve(); // the last round is still running (a camera may be slow)
+  checking = true;
+  return Promise.all([...store.devices().map(checkDevice), ...store.sites().map(checkSite)]).finally(() => { checking = false; });
+};
 { const hub = store.settings().hub; if (hub && hub.url && store.hubToken()) tunnel.connect(server, { url: hub.url }, store.hubToken()); }
 detect.setZones(store.settings().aiZones);
 const savedProfile = store.settings().aiProfile;

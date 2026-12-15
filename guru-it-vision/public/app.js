@@ -402,6 +402,7 @@ async function loadSites() {
   if (!state.sites.some(s => s.id === state.siteId)) state.siteId = state.sites[0] ? state.sites[0].id : 'local';
 }
 
+let bootTimer = 0;
 async function boot() {
   try {
     state.me = await api('/api/me');
@@ -411,7 +412,7 @@ async function boot() {
   try { await loadSites(); } catch { state.sites = []; }
   renderShell();
   route();
-  setInterval(() => { if (state.me) refreshTree(); }, 30000);
+  if (!bootTimer) bootTimer = setInterval(() => { if (state.me) refreshTree(); }, 30000);
 }
 
 /* ------------------------------------------------------------ site picker */
@@ -589,8 +590,8 @@ function openSingle(id) {
             <button data-q="sub" class="${q === 'sub' ? 'on' : ''}">SD</button>
             <button data-q="main" class="${q === 'main' ? 'on' : ''}">HD</button>
           </div>
-          <button class="pill ${sound ? 'on' : ''}" data-act="sound" title="ฟังเสียงจากกล้อง">🔊 ฟัง</button>
-          ${state.me.role === 'admin' ? '<button class="pill" data-act="talk" title="พูดผ่านลำโพงกล้อง (กล้อง 2 ทาง)">🎤 พูด</button>' : ''}
+          <button class="pill ${sound ? 'on' : ''}" data-act="sound" title="ฟังเสียงจากกล้อง">ฟังเสียง</button>
+          ${state.me.role === 'admin' ? '<button class="pill" data-act="talk" title="พูดผ่านลำโพงกล้อง (กล้อง 2 ทาง)">พูด</button>' : ''}
           <button class="pill ${ai ? 'on' : ''}" data-act="ai" title="ตรวจจับวัตถุแบบเรียลไทม์">AI สด</button>
           ${ai && state.me.role === 'admin' ? '<button class="pill" data-act="zone" title="ระบุพื้นที่ที่ต้องการตรวจจับ">โซนตรวจจับ</button>' : ''}
           <a class="icon-btn" href="#/playback/${encodeURIComponent(cam.id)}" title="ดูย้อนหลัง" aria-label="ดูย้อนหลัง">${ICON.playback}</a>
@@ -648,7 +649,7 @@ function stopTalk() {
   // close now: the element alone would keep the microphone open for a few more seconds
   if (t.el) { t.el.ondisconnect(); t.el.remove(); }
   t.button.classList.remove('on');
-  t.button.textContent = '🎤 พูด';
+  t.button.textContent = 'พูด';
   t.note.remove();
 }
 
@@ -678,8 +679,8 @@ async function startTalk(stage, camId, button) {
   me.el = el;
   if (el.video) el.video.muted = true; // the picture's player already plays the sound
   button.classList.add('on');
-  button.textContent = '⏹ หยุดพูด';
-  note.textContent = '🎤 ไมค์เปิดอยู่ — พูดได้เลย';
+  button.textContent = 'หยุดพูด';
+  note.textContent = 'ไมค์เปิดอยู่ — พูดได้เลย';
   setTimeout(() => {
     if (talking === me && !(el.pc && el.pc.connectionState === 'connected')) fail('ต่อลำโพงกล้องไม่ได้ — กล้องรุ่นนี้อาจไม่รองรับเสียง 2 ทาง');
   }, 10000);
@@ -919,8 +920,10 @@ function showMsg(text) {
   m.innerHTML = text ? `<div>${esc(text)}</div>` : '';
 }
 
+let dayReq = 0;
 async function loadDay() {
   const from = dayStart();
+  const req = ++dayReq;
   const video = $('[data-video]');
   video.removeAttribute('src');
   video.load();
@@ -932,7 +935,8 @@ async function loadDay() {
   let r;
   try {
     r = await api(`${siteBase()}/api/recordings?cam=${encodeURIComponent(pb.cam)}&from=${new Date(from).toISOString()}&to=${new Date(from + 86400000).toISOString()}`);
-  } catch (e) { showMsg(e.message); return; }
+  } catch (e) { if (req === dayReq) showMsg(e.message); return; }
+  if (req !== dayReq || !$('[data-bar]')) return; // a newer camera/date was picked meanwhile
   pb.segs = r.segments;
   // Merge touching segments into blocks for the timeline.
   const blocks = [];

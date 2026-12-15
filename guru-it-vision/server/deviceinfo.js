@@ -15,7 +15,11 @@ function request(host, port, method, path, user, pass, body, headers = {}) {
       const chunks = [];
       let size = 0;
       res.on('data', c => { size += c.length; if (size < 512 * 1024) chunks.push(c); });
-      res.on('end', () => resolve({ status: res.statusCode, headers: res.headers, body: Buffer.concat(chunks).toString('utf8') }));
+      // 'close' also covers a body that stalls until the timeout destroys the request
+      const done = () => resolve({ status: res.statusCode, headers: res.headers, body: Buffer.concat(chunks).toString('utf8') });
+      res.on('end', done);
+      res.on('close', done);
+      res.on('error', done);
     });
     req.on('timeout', () => req.destroy());
     req.on('error', () => resolve({ status: 0, headers: {}, body: '' }));

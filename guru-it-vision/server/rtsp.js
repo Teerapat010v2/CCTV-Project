@@ -68,8 +68,8 @@ function check(rtspUrl, timeout = 6000) {
   try { u = new URL(rtspUrl); } catch { return Promise.resolve({ result: 'error' }); }
   if (!/^rtsps?:$/.test(u.protocol)) return Promise.resolve({ result: 'error' });
   const secure = u.protocol === 'rtsps:';
-  const user = decodeURIComponent(u.username);
-  const pass = decodeURIComponent(u.password);
+  let user, pass;
+  try { user = decodeURIComponent(u.username); pass = decodeURIComponent(u.password); } catch { return Promise.resolve({ result: 'error' }); }
   const port = Number(u.port) || (secure ? 322 : 554);
   u.username = '';
   u.password = '';

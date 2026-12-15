@@ -15,12 +15,23 @@ const DEFAULT_SETTINGS = {
 };
 
 const cache = {};
+const seen = {}; // name -> { mtime, checked }: lets us notice edits made by another process (cli.js)
+
+function mtimeOf(name) {
+  try { return fs.statSync(filePath(name)).mtimeMs; } catch { return 0; }
+}
 
 function filePath(name) {
   return path.join(DATA_DIR, name);
 }
 
 function load(name, def) {
+  const s = seen[name];
+  if (s && Date.now() - s.checked > 1000) { // look at the file at most once a second
+    s.checked = Date.now();
+    const m = mtimeOf(name);
+    if (m !== s.mtime) delete cache[name];
+  }
   if (!(name in cache)) {
     try {
       cache[name] = JSON.parse(fs.readFileSync(filePath(name), 'utf8'));
@@ -28,6 +39,7 @@ function load(name, def) {
       if (e.code !== 'ENOENT') throw e;
       cache[name] = def;
     }
+    seen[name] = { mtime: mtimeOf(name), checked: Date.now() };
   }
   return cache[name];
 }
@@ -38,6 +50,7 @@ function save(name) {
   const tmp = f + '.tmp';
   fs.writeFileSync(tmp, JSON.stringify(cache[name], null, 2) + '\n', { mode: 0o600 });
   fs.renameSync(tmp, f);
+  seen[name] = { mtime: mtimeOf(name), checked: Date.now() };
 }
 
 const users = () => load('users.json', []);
