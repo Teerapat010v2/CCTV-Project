@@ -259,20 +259,20 @@ func TestHandleTracksAndEvents(t *testing.T) {
 	car := Object{Label: "car", Score: 0.66, Box: [4]float64{200, 200, 300, 280}}
 	t0 := int64(1_700_000_000_000)
 
-	handle(testCam, frame, []Object{person}, t0, size)
+	handle(testCam, frame, []Object{person}, t0, size, nil)
 	if n := eventCount(testCam); n != 1 {
 		t.Fatalf("events = %d", n)
 	}
 	// the same person again, slightly moved: same object, no new event
 	moved := person
 	moved.Box = [4]float64{104, 100, 154, 200}
-	handle(testCam, frame, []Object{moved}, t0+3000, size)
-	handle(testCam, frame, []Object{moved}, t0+60000, size)
+	handle(testCam, frame, []Object{moved}, t0+3000, size, nil)
+	handle(testCam, frame, []Object{moved}, t0+60000, size, nil)
 	if n := eventCount(testCam); n != 1 {
 		t.Fatalf("a parked object made %d events", n)
 	}
 	// a car appears: one new event, counts include the person
-	handle(testCam, frame, []Object{moved, car}, t0+61000, size)
+	handle(testCam, frame, []Object{moved, car}, t0+61000, size, nil)
 	evs := SearchEvents([]string{testCam}, 1_699_900_000_000, 1_700_900_000_000, nil, 0)
 	if len(evs) != 2 {
 		t.Fatalf("events = %d", len(evs))
@@ -291,17 +291,17 @@ func TestHandleTracksAndEvents(t *testing.T) {
 		t.Errorf("box = %v", b0)
 	}
 	// forgotten after 90 s: the person returns as a new event
-	handle(testCam, frame, []Object{moved}, t0+61000+95000, size)
+	handle(testCam, frame, []Object{moved}, t0+61000+95000, size, nil)
 	if n := eventCount(testCam); n != 3 {
 		t.Fatalf("returning object: %d events", n)
 	}
 	// low confidence / out of zone detections never create events
-	handle(testCam, frame, []Object{{Label: "dog", Score: 0.2, Box: [4]float64{1, 1, 50, 50}}}, t0+400000, size)
+	handle(testCam, frame, []Object{{Label: "dog", Score: 0.2, Box: [4]float64{1, 1, 50, 50}}}, t0+400000, size, nil)
 	if n := eventCount(testCam); n != 3 {
 		t.Fatalf("filtered detection made an event: %d", n)
 	}
 	// a camera that was switched off is ignored
-	handle("cam_ffffffff_2", frame, []Object{person}, t0, size)
+	handle("cam_ffffffff_2", frame, []Object{person}, t0, size, nil)
 	if eventCount("cam_ffffffff_2") != 0 {
 		t.Fatal("event for an unknown camera")
 	}
@@ -324,7 +324,7 @@ func TestHandleSavesThumbnailName(t *testing.T) {
 	dmu.Lock()
 	cams[testCam] = cam
 	dmu.Unlock()
-	handle(testCam, fillFrame(416, 50), []Object{{Label: "person", Score: 0.9, Box: [4]float64{1, 1, 50, 80}}}, 1_700_000_000_123, 416)
+	handle(testCam, fillFrame(416, 50), []Object{{Label: "person", Score: 0.9, Box: [4]float64{1, 1, 50, 80}}}, 1_700_000_000_123, 416, nil)
 	if len(got) != 1 || got[0] != testCam+"/1700000000123.jpg" {
 		t.Fatalf("thumbs = %v", got)
 	}
@@ -417,7 +417,7 @@ func TestPublishFractions(t *testing.T) {
 	publish([]func(any){func(m any) { got = append(got, m) }}, testCam, []Object{
 		{Label: "car", Score: 0.876, Box: [4]float64{31.2, 20.8, 156, 104}},
 		{Label: "person", Score: 0.2, Box: [4]float64{1, 1, 5, 5}}, // filtered
-	}, f, size)
+	}, f, size, nil)
 	if len(got) != 1 {
 		t.Fatal("no message")
 	}
@@ -427,9 +427,72 @@ func TestPublishFractions(t *testing.T) {
 	}
 	// no boxes: still a message with an empty list (the viewer clears its boxes)
 	got = nil
-	publish([]func(any){func(m any) { got = append(got, m) }}, testCam, nil, f, size)
+	publish([]func(any){func(m any) { got = append(got, m) }}, testCam, nil, f, size, nil)
 	b, _ = json.Marshal(got[0])
 	if string(b) != `{"objects":[]}` {
+		t.Errorf("message = %s", b)
+	}
+}
+
+func TestZoomOf(t *testing.T) {
+	resetDetect(t)
+	SetZones(map[string]any{
+		"small": [][]float64{{0.4, 0.4}, {0.6, 0.4}, {0.6, 0.6}},       // tiny: grown to the minimum size
+		"big":   [][]float64{{0.02, 0.02}, {0.98, 0.02}, {0.98, 0.98}}, // covers nearly all: no zoom
+		"edge":  [][]float64{{0.9, 0.5}, {1, 0.5}, {1, 0.7}},           // at the border: stays inside 0..1
+		"noSub": [][]float64{{0.4, 0.4}, {0.6, 0.4}, {0.6, 0.6}},
+	})
+	if z := zoomOf("none", "none_sub"); z != nil {
+		t.Errorf("no zone: %+v", z)
+	}
+	if z := zoomOf("big", "big_sub"); z != nil {
+		t.Errorf("big zone must not zoom: %+v", z)
+	}
+	if z := zoomOf("noSub", "noSub"); z != nil {
+		t.Errorf("a stream without the _sub name cannot be swapped for _main: %+v", z)
+	}
+	z := zoomOf("small", "small_sub")
+	if z == nil || z.w < 0.25 || z.h < 0.25 || z.x < 0 || z.y < 0 || z.x+z.w > 1 || z.y+z.h > 1 {
+		t.Fatalf("small zone: %+v", z)
+	}
+	e := zoomOf("edge", "edge_sub")
+	if e == nil || e.x < 0 || e.x+e.w > 1.0000001 || e.w < 0.25 {
+		t.Fatalf("edge zone: %+v", e)
+	}
+	if got := z.source("small_sub"); got != "small_main" {
+		t.Errorf("source = %s", got)
+	}
+	if (*rect)(nil).source("a_sub") != "a_sub" || (*rect)(nil).filter() != "" {
+		t.Error("nil rect must change nothing")
+	}
+	if f := (&rect{0.25, 0.5, 0.5, 0.25}).filter(); f != "crop=iw*0.5000:ih*0.2500:iw*0.2500:ih*0.5000," {
+		t.Errorf("filter = %s", f)
+	}
+}
+
+// A zoomed picture: boxes are in the zoomed picture, the zone is in the whole picture.
+func TestKeepAndPublishWithZoom(t *testing.T) {
+	resetDetect(t)
+	zoom := &rect{0.5, 0.25, 0.5, 0.5} // right half, middle band
+	SetZones(map[string]any{"camZ": [][]float64{{0.6, 0.3}, {0.9, 0.3}, {0.9, 0.7}, {0.6, 0.7}}})
+	const w, h = 200, 100
+	in := []Object{
+		{Label: "person", Score: 0.9, Box: [4]float64{100, 20, 140, 80}}, // centre 0.6 -> 0.8 of the whole, foot 0.8 -> 0.65: inside
+		{Label: "person", Score: 0.9, Box: [4]float64{0, 20, 20, 40}},    // 0.05 -> 0.525: left of the zone
+	}
+	got := keepIn("camZ", in, w, h, zoom)
+	if len(got) != 1 || got[0].Box[0] != 100 {
+		t.Fatalf("keep = %+v", got)
+	}
+	const size = 200
+	f := fillFrame(size, 30) // content = whole 200x200 square
+	var msgs []any
+	publish([]func(any){func(m any) { msgs = append(msgs, m) }}, "camZ", []Object{
+		{Label: "person", Score: 0.9, Box: [4]float64{100, 40, 140, 160}},
+	}, f, size, zoom)
+	b, _ := json.Marshal(msgs[0])
+	// x: 0.5 + 0.5*0.5 = 0.75 .. 0.5 + 0.7*0.5 = 0.85 ; y: 0.25 + 0.2*0.5 = 0.35 .. 0.25 + 0.8*0.5 = 0.65
+	if string(b) != `{"objects":[{"l":"person","s":90,"b":[0.75,0.35,0.85,0.65]}]}` {
 		t.Errorf("message = %s", b)
 	}
 }

@@ -127,6 +127,81 @@ func SetZones(obj map[string]any) {
 	zmu.Lock()
 	zones = nz
 	zmu.Unlock()
+	// whatever is zoomed differently now restarts its ffmpeg (which reads the zone again)
+	dmu.Lock()
+	defer dmu.Unlock()
+	for id, cam := range cams {
+		if z := zoomOf(id, cam.src); !sameRect(z, cam.zoom) {
+			cam.tracks, cam.hasGrid = nil, false
+			cam.run.kill()
+		}
+	}
+	for id, s := range liveSessions {
+		if !sameRect(zoomOf(id, s.src), s.zoom) {
+			s.run.kill()
+		}
+	}
+}
+
+func sameRect(a, b *rect) bool { return a == nil && b == nil || a != nil && b != nil && *a == *b }
+
+// rect is a part of the picture as fractions of the whole picture.
+type rect struct{ x, y, w, h float64 }
+
+// zoomOf: a camera with a detection zone is analysed zoomed in on that zone, taken from its main
+// (full resolution) stream; small or odd-angle objects are not found in the 640 px SD picture.
+// The zone's bounding box plus a margin, at least a quarter of the picture each way. nil = no zoom
+// (no zone, a zone covering most of the picture, or a stream without a main/SD pair).
+func zoomOf(camID, src string) *rect {
+	if !strings.HasSuffix(src, "_sub") {
+		return nil
+	}
+	zmu.RLock()
+	poly := zones[camID]
+	zmu.RUnlock()
+	if poly == nil {
+		return nil
+	}
+	x0, y0, x1, y1 := 1.0, 1.0, 0.0, 0.0
+	for _, p := range poly {
+		x0, y0, x1, y1 = math.Min(x0, p[0]), math.Min(y0, p[1]), math.Max(x1, p[0]), math.Max(y1, p[1])
+	}
+	grow := func(lo, hi float64) (float64, float64) { // margin, then the minimum size, kept inside 0..1
+		lo, hi = lo-0.04, hi+0.04
+		if hi-lo < 0.25 {
+			mid := (lo + hi) / 2
+			lo, hi = mid-0.125, mid+0.125
+		}
+		if lo < 0 {
+			lo, hi = 0, math.Min(1, hi-lo)
+		}
+		if hi > 1 {
+			lo, hi = math.Max(0, lo-(hi-1)), 1
+		}
+		return lo, hi
+	}
+	x0, x1 = grow(x0, x1)
+	y0, y1 = grow(y0, y1)
+	if (x1-x0)*(y1-y0) > 0.6 {
+		return nil
+	}
+	return &rect{x0, y0, x1 - x0, y1 - y0}
+}
+
+// filter is the ffmpeg crop for this part of the picture ("" for nil).
+func (r *rect) filter() string {
+	if r == nil {
+		return ""
+	}
+	return fmt.Sprintf("crop=iw*%.4f:ih*%.4f:iw*%.4f:ih*%.4f,", r.w, r.h, r.x, r.y)
+}
+
+// source is the stream to read: the main stream when zoomed in, else src.
+func (r *rect) source(src string) string {
+	if r == nil {
+		return src
+	}
+	return strings.TrimSuffix(src, "_sub") + "_main"
 }
 
 // pointInPolygon is the ray-casting test.
@@ -145,6 +220,11 @@ func pointInPolygon(poly [][2]float64, x, y float64) bool {
 // Keep drops detections that are almost certainly wrong, and anything outside the camera's zone.
 // Boxes are in pixels of a w x h picture; the point that must lie in the zone is the object's feet.
 func Keep(camID string, objects []Object, w, h int) []Object {
+	return keepIn(camID, objects, w, h, nil)
+}
+
+// keepIn is Keep for a picture that shows only the part zoom of the camera's full picture.
+func keepIn(camID string, objects []Object, w, h int, zoom *rect) []Object {
 	zmu.RLock()
 	poly := zones[camID]
 	zmu.RUnlock()
@@ -157,8 +237,14 @@ func Keep(camID string, objects []Object, w, h int) []Object {
 		if ((x2-x1)*(y2-y1))/float64(w*h) > maxArea {
 			continue
 		}
-		if poly != nil && !pointInPolygon(poly, (x1+x2)/2/float64(w), math.Min(1, y2/float64(h))) {
-			continue
+		if poly != nil {
+			px, py := (x1+x2)/2/float64(w), math.Min(1, y2/float64(h))
+			if zoom != nil {
+				px, py = zoom.x+px*zoom.w, zoom.y+py*zoom.h
+			}
+			if !pointInPolygon(poly, px, py) {
+				continue
+			}
 		}
 		out = append(out, o)
 	}
@@ -180,6 +266,8 @@ type detCam struct {
 	tracks    []*track
 	grid      [gridN * gridN]byte
 	hasGrid   bool
+	zoom      *rect     // what the running ffmpeg shows (nil = the whole SD picture)
+	run       runHolder // lets SetZones restart ffmpeg
 	lastLook  int64
 	lastFrame int64
 }
@@ -188,6 +276,7 @@ type frameItem struct {
 	frame []byte
 	at    int64
 	size  int
+	zoom  *rect // the frame shows only this part of the camera picture
 }
 
 type detJob struct {
@@ -271,6 +360,7 @@ type liveSession struct {
 	nextID    int
 	cancel    context.CancelFunc
 	run       runHolder
+	zoom      *rect
 }
 
 var (
@@ -508,9 +598,9 @@ func onHelperResult(c *aiClient, id int64, objs []Object, errMsg string) {
 		return
 	}
 	if job.live {
-		publish(listeners, job.camID, objs, job.item.frame, job.item.size)
+		publish(listeners, job.camID, objs, job.item.frame, job.item.size, job.item.zoom)
 	} else {
-		handle(job.camID, job.item.frame, objs, job.item.at, job.item.size)
+		handle(job.camID, job.item.frame, objs, job.item.at, job.item.size, job.item.zoom)
 	}
 }
 
@@ -606,7 +696,7 @@ func onFrame(camID string, cam *detCam, frame []byte, size int) {
 	}
 	cam.lastLook = now
 	startHelperLocked()
-	pend.set(camID, frameItem{frame, now, size})
+	pend.set(camID, frameItem{frame: frame, at: now, size: size, zoom: cam.zoom})
 	nextLocked()
 }
 
@@ -627,7 +717,7 @@ var OnEvent func(camID string, ev Event)
 
 // handle matches the found objects against the camera's tracks and writes an event (and a
 // snapshot) when something new appeared.
-func handle(camID string, frame []byte, found []Object, at int64, size int) {
+func handle(camID string, frame []byte, found []Object, at int64, size int, zoom *rect) {
 	dmu.Lock()
 	cam := cams[camID]
 	if cam == nil {
@@ -635,7 +725,7 @@ func handle(camID string, frame []byte, found []Object, at int64, size int) {
 		return
 	}
 	cw, ch := contentSize(frame, size)
-	objects := Keep(camID, found, cw, ch)
+	objects := keepIn(camID, found, cw, ch, zoom)
 	kept := cam.tracks[:0]
 	for _, t := range cam.tracks {
 		if at-t.seen < forgetMs {
@@ -781,12 +871,12 @@ type LiveMessage struct {
 }
 
 // publish sends boxes as fractions of the picture itself, so they fit whichever stream is on screen.
-func publish(listeners []func(any), camID string, objects []Object, frame []byte, size int) {
+func publish(listeners []func(any), camID string, objects []Object, frame []byte, size int, zoom *rect) {
 	if len(listeners) == 0 {
 		return
 	}
 	w, h := contentSize(frame, size)
-	objects = Keep(camID, objects, w, h)
+	objects = keepIn(camID, objects, w, h, zoom)
 	msg := LiveMessage{Objects: []LiveObject{}}
 	for _, o := range objects {
 		var b [4]float64
@@ -795,7 +885,15 @@ func publish(listeners []func(any), camID string, objects []Object, frame []byte
 			if i%2 == 1 {
 				d = float64(h)
 			}
-			b[i] = jsRound(math.Min(1, v/d)*10000) / 10000
+			f := math.Min(1, v/d)
+			if zoom != nil { // fractions of the zoomed picture -> of the whole picture
+				if i%2 == 0 {
+					f = zoom.x + f*zoom.w
+				} else {
+					f = zoom.y + f*zoom.h
+				}
+			}
+			b[i] = jsRound(f*10000) / 10000
 		}
 		msg.Objects = append(msg.Objects, LiveObject{L: o.Label, S: int(jsRound(o.Score * 100)), B: b})
 	}
@@ -810,11 +908,15 @@ func startLive(camID string, s *liveSession) {
 	detWG.Add(1)
 	go frameLoop(ctx, 3*time.Second, &s.run, func() ([]string, int) {
 		size := sizeNow()
+		z := zoomOf(camID, s.src)
+		dmu.Lock()
+		s.zoom = z
+		dmu.Unlock()
 		return []string{
 			"-hide_banner", "-loglevel", "error", "-nostdin",
 			"-rtsp_transport", "tcp", "-timeout", "15000000", "-fflags", "nobuffer", "-flags", "low_delay",
-			"-i", RTSPBase + "/" + s.src, "-an",
-			"-vf", fmt.Sprintf("fps=%s,", strconv.FormatFloat(liveFPS, 'g', -1, 64)) + padFilter(size),
+			"-i", RTSPBase + "/" + z.source(s.src), "-an",
+			"-vf", fmt.Sprintf("fps=%s,", strconv.FormatFloat(liveFPS, 'g', -1, 64)) + z.filter() + padFilter(size),
 			"-pix_fmt", "bgr24", "-f", "rawvideo", "pipe:1",
 		}, size
 	}, func(frame []byte, size int) {
@@ -825,7 +927,7 @@ func startLive(camID string, s *liveSession) {
 		}
 		startHelperLocked()
 		// only the newest frame waits for the AI, so boxes never fall further behind
-		pend.set("live:"+camID, frameItem{frame, nowMs(), size})
+		pend.set("live:"+camID, frameItem{frame: frame, at: nowMs(), size: size, zoom: s.zoom})
 		nextLocked()
 	})
 }
@@ -888,12 +990,16 @@ func startCam(camID string, cam *detCam) {
 	ctx, cancel := context.WithCancel(parentCtx())
 	cam.cancel = cancel
 	detWG.Add(1)
-	go frameLoop(ctx, 15*time.Second, nil, func() ([]string, int) {
+	go frameLoop(ctx, 15*time.Second, &cam.run, func() ([]string, int) {
+		z := zoomOf(camID, cam.src)
+		dmu.Lock()
+		cam.zoom = z
+		dmu.Unlock()
 		return []string{
 			"-hide_banner", "-loglevel", "error", "-nostdin",
 			"-rtsp_transport", "tcp", "-timeout", "15000000", "-skip_frame", "nokey",
-			"-i", RTSPBase + "/" + cam.src, "-an",
-			"-vf", padFilter(cam.size),
+			"-i", RTSPBase + "/" + z.source(cam.src), "-an",
+			"-vf", z.filter() + padFilter(cam.size),
 			"-fps_mode", "passthrough", "-pix_fmt", "bgr24", "-f", "rawvideo", "pipe:1",
 		}, cam.size
 	}, func(frame []byte, size int) { onFrame(camID, cam, frame, size) })
