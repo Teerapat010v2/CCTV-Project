@@ -23,7 +23,7 @@ foreach ($s in @('guru-it-vision-updater', 'guru-it-vision-https', 'guru-it-visi
 }
 Get-NetFirewallRule -DisplayName 'Guru IT Vision*' -ErrorAction SilentlyContinue | Remove-NetFirewallRule
 foreach ($dir in @([Environment]::GetFolderPath('CommonPrograms'), [Environment]::GetFolderPath('CommonDesktopDirectory'))) {
-  Remove-Item (Join-Path $dir 'Guru IT Vision.url') -Force -ErrorAction SilentlyContinue
+  Remove-Item (Join-Path $dir 'Guru IT Vision.url'), (Join-Path $dir 'Guru IT Vision.lnk') -Force -ErrorAction SilentlyContinue
 }
 Remove-Item 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\GuruITVision' -Recurse -Force -ErrorAction SilentlyContinue
 

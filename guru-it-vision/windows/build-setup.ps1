@@ -13,7 +13,7 @@ $pkg = Join-Path $env:TEMP 'giv-iexpress' # IExpress fails on paths with spaces,
 Remove-Item $dist, $pkg -Recurse -Force -ErrorAction SilentlyContinue
 New-Item -ItemType Directory -Force -Path $stage, $pkg | Out-Null
 
-foreach ($f in 'Setup.bat', 'Setup.ps1', 'install.ps1', 'uninstall.ps1', 'enable-https.ps1') { Copy-Item (Join-Path $PSScriptRoot $f) $stage }
+foreach ($f in 'Setup.bat', 'Setup.ps1', 'install.ps1', 'uninstall.ps1', 'enable-https.ps1', 'make-shortcut.ps1') { Copy-Item (Join-Path $PSScriptRoot $f) $stage }
 $goExe = Join-Path $root 'giv-windows-amd64.exe' # from: bash tools/build-go.sh
 if (Test-Path $goExe) {
   Copy-Item $goExe $stage

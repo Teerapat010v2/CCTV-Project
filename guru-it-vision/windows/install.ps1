@@ -382,10 +382,8 @@ $dep
 
   # ---------------------------------------------------------- shortcuts + Add/Remove Programs
   $url = "http://localhost:$WebPort"
-  $icon = Join-Path $app 'public\icon.svg'
-  foreach ($dir in @([Environment]::GetFolderPath('CommonPrograms'), [Environment]::GetFolderPath('CommonDesktopDirectory'))) {
-    Set-Content -Path (Join-Path $dir 'Guru IT Vision.url') -Value "[InternetShortcut]`r`nURL=$url`r`n" -Encoding ASCII
-  }
+  try { & (Join-Path $here 'make-shortcut.ps1') -Url $url -AllUsers | Out-Null }
+  catch { Write-Warning "สร้างทางลัดบนเดสก์ท็อปไม่สำเร็จ: $($_.Exception.Message) (เปิดเองได้ที่ $url)" }
   if (-not $NoRegistry) {
     $key = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\GuruITVision'
     New-Item -Path $key -Force | Out-Null
