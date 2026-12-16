@@ -4,10 +4,12 @@
 //	printf '%s' "$PASS" | giv set-user <username> [admin|viewer]
 //	giv list-users
 //	giv hub-token [new]
+//	giv version
 package main
 
 import (
 	"bufio"
+	"context"
 	"fmt"
 	"io"
 	"log"
@@ -99,6 +101,20 @@ func cli(args []string) int {
 		}
 		fmt.Printf("%s user %q (%s)\n", verb, username, role)
 		return 0
+	case "connect":
+		// Join a central server: giv connect <https://hub.example.com> <pairing code>. Restart the service afterwards.
+		if len(args) < 3 {
+			break
+		}
+		_, name, _, err := server.PairHub(context.Background(), args[1], args[2])
+		if err != nil {
+			return fail(err)
+		}
+		fmt.Printf("connected to %s\n", name)
+		return 0
+	case "version":
+		fmt.Println(server.Version)
+		return 0
 	case "hub-token":
 		// Key that lets a central Guru IT Vision hub show this server's cameras. `hub-token new` replaces it.
 		t := store.HubToken()
@@ -108,7 +124,7 @@ func cli(args []string) int {
 		fmt.Println(t)
 		return 0
 	}
-	fmt.Println("usage: set-user <username> [admin|viewer]  (password on stdin) | list-users | hub-token [new]")
+	fmt.Println("usage: set-user <username> [admin|viewer]  (password on stdin) | list-users | hub-token [new] | connect <hub url> <code> | version")
 	return 1
 }
 

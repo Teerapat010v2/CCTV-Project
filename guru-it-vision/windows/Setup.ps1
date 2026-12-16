@@ -81,6 +81,13 @@ if (-not $upgrade) {
   $y += 132
 }
 
+Add-Label 'เชื่อมต่อเซิร์ฟเวอร์กลาง (ไม่บังคับ — เว้นว่างไว้ถ้าไม่ใช้)' 20 $y 560 $true | Out-Null
+Add-Label 'ที่อยู่' 20 ($y + 30) 60 | Out-Null
+$tHub = Add-Text 80 ($y + 28) 270 ''
+Add-Label 'รหัส' 365 ($y + 30) 45 | Out-Null
+$tCode = Add-Text 410 ($y + 28) 170 ''
+$y += 68
+
 function Add-Check($text, $checked = $true) {
   $c = New-Object System.Windows.Forms.CheckBox
   $c.Text = $text; $c.Checked = $checked; $c.Location = New-Object System.Drawing.Point(20, $script:y); $c.Size = New-Object System.Drawing.Size(560, 26)
@@ -142,10 +149,12 @@ $go.Add_Click({
     if ($tPass.Text -ne $tPass2.Text) { [System.Windows.Forms.MessageBox]::Show('รหัสผ่านสองช่องไม่ตรงกัน'); return }
     if ($tPort.Text -notmatch '^\d{2,5}$') { [System.Windows.Forms.MessageBox]::Show('พอร์ตไม่ถูกต้อง'); return }
   }
+  if (($tHub.Text.Trim() -ne '') -ne ($tCode.Text.Trim() -ne '')) { [System.Windows.Forms.MessageBox]::Show('ถ้าจะเชื่อมต่อเซิร์ฟเวอร์กลาง ต้องกรอกทั้งที่อยู่และรหัส'); return }
   $go.Enabled = $false; $bar.Visible = $true; $log.Text = ''
   $yn = { param($c) if ($c.Checked) { 'yes' } else { 'no' } }
   $argList = @('-InstallDir', "'$($tInstall.Text)'", '-RecordingsDir', "'$($tRec.Text)'",
     '-Ffmpeg', (& $yn $cFfmpeg), '-Ai', (& $yn $cAi), '-Firewall', (& $yn $cFw))
+  if ($tHub.Text.Trim() -ne '') { $argList += @('-HubUrl', "'$($tHub.Text.Trim() -replace "'", '')'", '-PairCode', "'$($tCode.Text.Trim() -replace "'", '')'") }
   if (-not $upgrade) { $argList += @('-WebPort', $tPort.Text, '-AdminUser', "'$($tUser.Text)'"); $env:GIV_SETUP_ADMIN_PASS = $tPass.Text }
   $cmd = "[Console]::OutputEncoding=[Text.Encoding]::UTF8; & '$(Join-Path $here 'install.ps1')' $($argList -join ' ') -NoRegistry:`$false; exit `$LASTEXITCODE"
   $script:proc = Start-Process powershell.exe -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', $cmd) `

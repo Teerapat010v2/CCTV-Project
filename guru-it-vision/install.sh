@@ -90,7 +90,9 @@ chmod 755 "$INSTALL_DIR"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 
+ensure_node() {
 if [[ ! -x "$INSTALL_DIR/runtime/node/bin/node" || "${UPDATE_RUNTIME:-0}" == 1 ]]; then
+  command -v xz >/dev/null || die "ต้องมีคำสั่ง xz เพื่อแตกไฟล์ Node.js:  sudo apt install xz-utils"
   say "ดาวน์โหลด Node.js v${NODE_MAJOR} (เก็บในโฟลเดอร์แอป ไม่แตะ Node ของระบบ)"
   BASE_URL="https://nodejs.org/dist/latest-v${NODE_MAJOR}.x"
   curl -fsSL "$BASE_URL/SHASUMS256.txt" -o "$TMP/SHASUMS256.txt"
@@ -102,8 +104,10 @@ if [[ ! -x "$INSTALL_DIR/runtime/node/bin/node" || "${UPDATE_RUNTIME:-0}" == 1 ]
   mkdir -p "$INSTALL_DIR/runtime/node"
   tar -xJf "$TMP/$NODE_FILE" -C "$INSTALL_DIR/runtime/node" --strip-components=1
 fi
-NODE="$INSTALL_DIR/runtime/node/bin/node"
 say "Node.js $("$NODE" --version)"
+}
+NODE="$INSTALL_DIR/runtime/node/bin/node"
+[[ $GO_MODE -eq 0 ]] && ensure_node # the Go build needs Node only for the AI helper
 
 if [[ ! -x "$INSTALL_DIR/bin/go2rtc" || "${UPDATE_RUNTIME:-0}" == 1 ]]; then
   say "ดาวน์โหลด go2rtc (ระบบรับภาพจากกล้อง)"
@@ -125,6 +129,7 @@ if [[ ! -f "$AI_DIR/yolox_tiny.onnx" || ! -d "$AI_DIR/node_modules/onnxruntime-n
   if [[ "$INSTALL_AI" == 1 ]]; then
     say "ดาวน์โหลดตัวรัน AI (ONNX Runtime) และโมเดล YOLOX"
     mkdir -p "$AI_DIR"
+    [[ $GO_MODE -eq 1 ]] && ensure_node
     if (cd "$AI_DIR" && env PATH="$INSTALL_DIR/runtime/node/bin:$PATH" ONNXRUNTIME_NODE_INSTALL_CUDA=skip \
           npm install --no-audit --no-fund --loglevel=error --cache "$TMP/npm" "onnxruntime-node@$ORT_VERSION") &&
        curl -fL --progress-bar "https://github.com/Megvii-BaseDetection/YOLOX/releases/download/0.1.1rc0/yolox_tiny.onnx" -o "$TMP/yolox_tiny.onnx" &&
@@ -167,6 +172,8 @@ else
 fi
 rm -rf "$INSTALL_DIR/app"
 mv "$INSTALL_DIR/app.new" "$INSTALL_DIR/app"
+# the service runs this copy (the service user may replace it: signed self-update); $INSTALL_DIR/bin/giv stays root-only for the CLI
+[[ $GO_MODE -eq 1 ]] && install -m 755 "$GIV_BIN" "$INSTALL_DIR/app/giv"
 install -m 755 "$SRC_DIR/uninstall.sh" "$INSTALL_DIR/uninstall.sh"
 install -m 755 "$SRC_DIR/enable-https.sh" "$INSTALL_DIR/enable-https.sh"
 install -m 755 "$SRC_DIR/prepare-disk.sh" "$INSTALL_DIR/prepare-disk.sh"
@@ -174,6 +181,7 @@ install -m 755 "$SRC_DIR/prepare-disk.sh" "$INSTALL_DIR/prepare-disk.sh"
 chown -R root:root "$INSTALL_DIR/app" "$INSTALL_DIR/bin" "$INSTALL_DIR/runtime"
 # Files copied from Windows (scp) can arrive as 0700/0600; the service user must be able to read them.
 chmod -R u=rwX,go=rX "$INSTALL_DIR/app"
+[[ $GO_MODE -eq 1 ]] && chown "$APP_USER":"$APP_USER" "$INSTALL_DIR/app" "$INSTALL_DIR/app/giv"
 
 # ---------------------------------------------------------------- config
 cat > "$INSTALL_DIR/config/install.conf" <<EOF
@@ -191,7 +199,8 @@ GIV_GO2RTC_URL=http://127.0.0.1:$GO2RTC_API_PORT
 GIV_RTSP_URL=rtsp://127.0.0.1:$RTSP_PORT
 GIV_REC_DIR=$REC_DIR
 GIV_AI_DIR=$AI_DIR
-$([[ $GO_MODE -eq 1 ]] && echo "GIV_NODE=$NODE" || echo "GIV_SELF_UPDATE=1")
+GIV_SELF_UPDATE=1
+$([[ $GO_MODE -eq 1 && -x "$NODE" ]] && echo "GIV_NODE=$NODE")
 GIV_FFMPEG=$(command -v ffmpeg || echo ffmpeg)
 NODE_ENV=production
 EOF
@@ -263,7 +272,7 @@ User=$APP_USER
 Group=$APP_USER
 EnvironmentFile=$INSTALL_DIR/config/app.env
 WorkingDirectory=$INSTALL_DIR/app
-ExecStart=$([[ $GO_MODE -eq 1 ]] && echo "$INSTALL_DIR/bin/giv" || echo "$NODE $INSTALL_DIR/app/server/app.js")
+ExecStart=$([[ $GO_MODE -eq 1 ]] && echo "$INSTALL_DIR/app/giv" || echo "$NODE $INSTALL_DIR/app/server/app.js")
 Restart=always
 RestartSec=3
 # stop the FFmpeg recorders together with the app
@@ -272,7 +281,7 @@ NoNewPrivileges=true
 ProtectSystem=strict
 ProtectHome=true
 PrivateTmp=true
-ReadWritePaths=$INSTALL_DIR/data $REC_DIR
+ReadWritePaths=$INSTALL_DIR/data $REC_DIR$([[ $GO_MODE -eq 1 ]] && echo " $INSTALL_DIR/app")
 
 [Install]
 WantedBy=multi-user.target
@@ -303,7 +312,7 @@ UNIT
 systemctl daemon-reload
 systemctl enable --now "$APP_ID-update.path" >/dev/null
 else
-  # the single binary cannot swap itself under ProtectSystem=strict: upgrade by running this installer with the new giv-linux-* file
+  # the Go binary updates itself (ReadWritePaths covers its folder); the path/oneshot units of the Node build are not needed
   systemctl disable --now "$APP_ID-update.path" >/dev/null 2>&1 || true
   rm -f "/etc/systemd/system/$APP_ID-update.path" "/etc/systemd/system/$APP_ID-update.service"
   systemctl daemon-reload
@@ -325,6 +334,16 @@ if [[ -z "$(run_cli list-users)" ]]; then
   done
   printf '%s' "$P1" | run_cli set-user "$ADMIN_USER" admin
   unset P1 P2
+fi
+
+# join a central server in one go: sudo HUB_URL=https://cctv.example.com PAIR_CODE=ABCD-1234 bash install.sh
+if [[ -n "${HUB_URL:-}" && -n "${PAIR_CODE:-}" ]]; then
+  if [[ $GO_MODE -eq 1 ]]; then
+    say "เชื่อมต่อเซิร์ฟเวอร์กลาง"
+    run_cli connect "$HUB_URL" "$PAIR_CODE" || warn "เชื่อมต่อเซิร์ฟเวอร์กลางไม่สำเร็จ (รหัสผิดหรือหมดอายุ?) เชื่อมต่อทีหลังได้ในหน้าตั้งค่า"
+  else
+    warn "HUB_URL/PAIR_CODE ใช้ได้กับ giv-linux-* เท่านั้น — เชื่อมต่อในหน้าตั้งค่าแทน"
+  fi
 fi
 
 say "เริ่มระบบ"

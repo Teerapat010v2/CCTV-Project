@@ -14,8 +14,15 @@ Remove-Item $dist, $pkg -Recurse -Force -ErrorAction SilentlyContinue
 New-Item -ItemType Directory -Force -Path $stage, $pkg | Out-Null
 
 foreach ($f in 'Setup.bat', 'Setup.ps1', 'install.ps1', 'uninstall.ps1', 'enable-https.ps1') { Copy-Item (Join-Path $PSScriptRoot $f) $stage }
-foreach ($d in 'server', 'public') { Copy-Item (Join-Path $root $d) (Join-Path $stage $d) -Recurse }
-Copy-Item (Join-Path $root 'package.json') $stage
+$goExe = Join-Path $root 'giv-windows-amd64.exe' # from: bash tools/build-go.sh
+if (Test-Path $goExe) {
+  Copy-Item $goExe $stage
+  New-Item -ItemType Directory -Force -Path (Join-Path $stage 'ai') | Out-Null
+  Copy-Item (Join-Path $root 'ai\helper.js') (Join-Path $stage 'ai') # the AI runs in a Node helper
+} else {
+  foreach ($d in 'server', 'public') { Copy-Item (Join-Path $root $d) (Join-Path $stage $d) -Recurse }
+  Copy-Item (Join-Path $root 'package.json') $stage
+}
 if (Test-Path (Join-Path $root 'update-public.pem')) { Copy-Item (Join-Path $root 'update-public.pem') $stage }
 if (Test-Path (Join-Path $PSScriptRoot 'deps')) { Copy-Item (Join-Path $PSScriptRoot 'deps') (Join-Path $stage 'deps') -Recurse }
 Compress-Archive -Path (Join-Path $stage '*') -DestinationPath (Join-Path $pkg 'payload.zip') -CompressionLevel Optimal

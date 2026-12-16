@@ -36,40 +36,10 @@ func (s *Server) hubAdminAPI(w http.ResponseWriter, r *http.Request, p, m string
 		if err != nil {
 			return true, err
 		}
-		u, perr := url.Parse(strings.TrimSpace(field(b, "hub")))
-		if perr != nil || u.Scheme == "" || u.Host == "" {
-			return true, fail(400, "ที่อยู่เซิร์ฟเวอร์กลางไม่ถูกต้อง เช่น https://cctv.example.com")
-		}
-		if (u.Scheme != "http" && u.Scheme != "https") || u.User != nil {
-			return true, fail(400, "ที่อยู่เซิร์ฟเวอร์กลางต้องขึ้นต้นด้วย http:// หรือ https://")
-		}
-		base := u.Scheme + "://" + u.Host + strings.TrimRight(u.Path, "/")
-		token := store.HubToken()
-		if token == "" {
-			token = store.NewHubToken()
-		}
-		payload, _ := json.Marshal(map[string]any{"code": b["code"], "token": token})
-		ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
-		defer cancel()
-		req, _ := http.NewRequestWithContext(ctx, "POST", base+"/api/pair", bytes.NewReader(payload))
-		req.Header.Set("Content-Type", "application/json")
-		resp, err := directTransport.RoundTrip(req)
+		base, name, token, err := PairHub(r.Context(), field(b, "hub"), b["code"])
 		if err != nil {
-			return true, fail(502, "เชื่อมต่อเซิร์ฟเวอร์กลางไม่ได้ — เช็กที่อยู่และอินเทอร์เน็ต")
+			return true, err
 		}
-		defer resp.Body.Close()
-		raw, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
-		var j map[string]any
-		_ = json.Unmarshal(raw, &j)
-		if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-			msg := store.Str(j, "error")
-			if msg == "" {
-				msg = "รหัสเชื่อมต่อไม่ถูกต้องหรือหมดอายุ"
-			}
-			return true, fail(400, msg)
-		}
-		name := store.Str(j, "name")
-		store.SetSettings(store.Obj{"hub": store.Obj{"url": base, "name": name}})
 		hub.Connect(s, base, token)
 		s.audit("settings", who, store.Obj{"action": "hub-connect"})
 		out := store.Obj{"hub": base, "name": name}
@@ -178,4 +148,44 @@ func (s *Server) overview(ctx context.Context) []store.Obj {
 	}
 	wg.Wait()
 	return rows
+}
+
+// PairHub registers this server with a central server using a pairing code and saves the link in the settings
+// (the running service connects from the settings at start; the API calls hub.Connect right after).
+func PairHub(ctx context.Context, hubURL string, code any) (base, name, token string, err error) {
+	u, perr := url.Parse(strings.TrimSpace(hubURL))
+	if perr != nil || u.Scheme == "" || u.Host == "" {
+		return "", "", "", fail(400, "ที่อยู่เซิร์ฟเวอร์กลางไม่ถูกต้อง เช่น https://cctv.example.com")
+	}
+	if (u.Scheme != "http" && u.Scheme != "https") || u.User != nil {
+		return "", "", "", fail(400, "ที่อยู่เซิร์ฟเวอร์กลางต้องขึ้นต้นด้วย http:// หรือ https://")
+	}
+	base = u.Scheme + "://" + u.Host + strings.TrimRight(u.Path, "/")
+	token = store.HubToken()
+	if token == "" {
+		token = store.NewHubToken()
+	}
+	payload, _ := json.Marshal(map[string]any{"code": code, "token": token})
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	req, _ := http.NewRequestWithContext(ctx, "POST", base+"/api/pair", bytes.NewReader(payload))
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := directTransport.RoundTrip(req)
+	if err != nil {
+		return "", "", "", fail(502, "เชื่อมต่อเซิร์ฟเวอร์กลางไม่ได้ — เช็กที่อยู่และอินเทอร์เน็ต")
+	}
+	defer resp.Body.Close()
+	raw, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+	var j map[string]any
+	_ = json.Unmarshal(raw, &j)
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		msg := store.Str(j, "error")
+		if msg == "" {
+			msg = "รหัสเชื่อมต่อไม่ถูกต้องหรือหมดอายุ"
+		}
+		return "", "", "", fail(400, msg)
+	}
+	name = store.Str(j, "name")
+	store.SetSettings(store.Obj{"hub": store.Obj{"url": base, "name": name}})
+	return base, name, token, nil
 }

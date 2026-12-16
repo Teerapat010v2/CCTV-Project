@@ -22,6 +22,8 @@ param(
   [ValidateSet('ask', 'yes', 'no')][string]$Ai = 'ask',
   [ValidateSet('ask', 'yes', 'no')][string]$Firewall = 'ask',
   [string]$AdminUser = '',
+  [string]$HubUrl = '',    # join a central server during install (Go build): -HubUrl https://cctv.example.com -PairCode ABCD-1234
+  [string]$PairCode = '',
   [switch]$NoRegistry,
   [switch]$UpdateRuntime
 )
@@ -56,7 +58,11 @@ if (-not [Environment]::Is64BitOperatingSystem) { Die 'รองรับเฉ�
 if ([Environment]::OSVersion.Version.Build -lt 14393) { Die 'ต้องเป็น Windows 10 / Windows Server 2016 ขึ้นไป' }
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
-$src = if (Test-Path (Join-Path $here 'server\app.js')) { $here } elseif (Test-Path (Join-Path $here '..\server\app.js')) { (Resolve-Path (Join-Path $here '..')).Path } else { Die "ไม่พบไฟล์แอปข้างตัวติดตั้ง ($here)" }
+# Go build (giv-windows-amd64.exe from tools/build-go.sh) next to this script: install the single binary. Otherwise the Node app.
+$goExe = $null
+foreach ($c in @((Join-Path $here 'giv-windows-amd64.exe'), (Join-Path $here '..\giv-windows-amd64.exe'))) { if (Test-Path $c) { $goExe = (Resolve-Path $c).Path; break } }
+$goMode = [bool]$goExe
+$src = if ($goMode) { Split-Path $goExe } elseif (Test-Path (Join-Path $here 'server\app.js')) { $here } elseif (Test-Path (Join-Path $here '..\server\app.js')) { (Resolve-Path (Join-Path $here '..')).Path } else { Die "ไม่พบไฟล์แอปข้างตัวติดตั้ง ($here)" }
 
 $upgrade = Test-Path (Join-Path $InstallDir '.installed')
 $confFile = Join-Path $DataDir 'config\install.json'
@@ -114,6 +120,8 @@ if ($upgrade) { Stop-AppServices }
 
 try {
   # ---------------------------------------------------------- Node.js
+  # Go mode needs Node only for the AI helper, so it is fetched later and only when AI is installed
+  function Ensure-Node {
   if (-not (Test-Path $node) -or $UpdateRuntime) {
     Say "ดาวน์โหลด Node.js v$NodeMajor (เก็บในโฟลเดอร์แอป ไม่แตะ Node ของระบบ)"
     $base = "https://nodejs.org/dist/latest-v$NodeMajor.x"
@@ -128,6 +136,8 @@ try {
     Move-Item (Join-Path $tmp ([IO.Path]::GetFileNameWithoutExtension($file))) $nodeDir
   }
   Say ("Node.js " + (& $node --version))
+  }
+  if (-not $goMode) { Ensure-Node }
 
   # ---------------------------------------------------------- go2rtc
   $go2rtc = Join-Path $bin 'go2rtc.exe'
@@ -168,6 +178,7 @@ try {
     Say 'ดาวน์โหลดตัวรัน AI (ONNX Runtime) และโมเดล YOLOX'
     try {
       New-Item -ItemType Directory -Force -Path $aiDir | Out-Null
+      if ($goMode) { Ensure-Node }
       $env:ONNXRUNTIME_NODE_INSTALL_CUDA = 'skip'
       $env:PATH = "$nodeDir;$env:PATH"
       Push-Location $aiDir
@@ -194,13 +205,27 @@ try {
     }
   }
 
+  if ($goMode -and (Test-Path (Join-Path $aiDir 'node_modules\onnxruntime-node')) -and -not (Test-Path $node)) { Ensure-Node }
+
   # ---------------------------------------------------------- app files
   Say 'ติดตั้งไฟล์แอป'
-  foreach ($d in @('server', 'public')) {
-    & robocopy (Join-Path $src $d) (Join-Path $app $d) /MIR /NFL /NDL /NJH /NJS /NP | Out-Null
-    if ($LASTEXITCODE -ge 8) { throw "คัดลอกไฟล์ $d ไม่สำเร็จ" }
+  if ($goMode) {
+    Copy-Item $goExe (Join-Path $bin 'giv.exe') -Force # admin-only copy: used by the installer for the CLI
+    if (Test-Path $app) { Remove-Item $app -Recurse -Force } # leftover of an older Node install or update
+    New-Item -ItemType Directory -Force -Path $app | Out-Null
+    # the service runs this copy; LocalService may replace it (signed self-update), so only this folder is writable for it
+    Copy-Item $goExe (Join-Path $app 'giv.exe') -Force
+    & icacls $app /grant '*S-1-5-19:(OI)(CI)M' | Out-Null
+    New-Item -ItemType Directory -Force -Path $aiDir | Out-Null
+    $helper = Join-Path $src 'ai\helper.js' # AI runs in a Node helper next to the model
+    if (Test-Path $helper) { Copy-Item $helper (Join-Path $aiDir 'helper.js') -Force }
+  } else {
+    foreach ($d in @('server', 'public')) {
+      & robocopy (Join-Path $src $d) (Join-Path $app $d) /MIR /NFL /NDL /NJH /NJS /NP | Out-Null
+      if ($LASTEXITCODE -ge 8) { throw "คัดลอกไฟล์ $d ไม่สำเร็จ" }
+    }
+    Copy-Item (Join-Path $src 'package.json') (Join-Path $app 'package.json') -Force
   }
-  Copy-Item (Join-Path $src 'package.json') (Join-Path $app 'package.json') -Force
   # public key that software updates must be signed with (kept outside the app folder)
   $cfg = Join-Path $InstallDir 'config'
   New-Item -ItemType Directory -Force -Path $cfg | Out-Null
@@ -276,6 +301,22 @@ $dep
   }
 
   Install-Svc "$AppId-go2rtc" 'Guru IT Vision - Stream engine' 'รับภาพจากกล้องและส่งต่อให้เว็บ (go2rtc)' $go2rtc "-config `"$g2c`"" $DataDir @{} ''
+  if ($goMode) {
+    $vars = @{
+      GIV_PORT = "$WebPort"; GIV_DATA_DIR = $DataDir; GIV_GO2RTC_URL = "http://127.0.0.1:$Go2rtcApiPort"
+      GIV_RTSP_URL = "rtsp://127.0.0.1:$RtspPort"; GIV_REC_DIR = $RecordingsDir; GIV_AI_DIR = $aiDir; GIV_FFMPEG = $ffmpeg
+      GIV_SELF_UPDATE = '1' # update key is embedded in the binary
+    }
+    if (Test-Path $node) { $vars.GIV_NODE = $node }
+    Install-Svc $AppId 'Guru IT Vision' 'เว็บแอปดูกล้องวงจรปิด' (Join-Path $app 'giv.exe') '' $InstallDir $vars "$AppId-go2rtc"
+    # the app updates itself (signed package, see GIV_SELF_UPDATE): the separate updater service of the Node build is not needed
+    $old = "$AppId-updater"
+    if (Get-Service -Name $old -ErrorAction SilentlyContinue) {
+      Stop-Service -Name $old -Force -ErrorAction SilentlyContinue
+      $oldExe = Join-Path $bin "$old.exe"
+      if (Test-Path $oldExe) { & $oldExe uninstall | Out-Null } else { & sc.exe delete $old | Out-Null }
+    }
+  } else {
   Install-Svc $AppId 'Guru IT Vision' 'เว็บแอปดูกล้องวงจรปิด' $node "`"$(Join-Path $app 'server\app.js')`"" $app @{
     GIV_PORT = "$WebPort"; GIV_DATA_DIR = $DataDir; GIV_GO2RTC_URL = "http://127.0.0.1:$Go2rtcApiPort"
     GIV_RTSP_URL = "rtsp://127.0.0.1:$RtspPort"; GIV_REC_DIR = $RecordingsDir; GIV_AI_DIR = $aiDir
@@ -285,11 +326,14 @@ $dep
   Install-Svc "$AppId-updater" 'Guru IT Vision - Updater' 'ติดตั้งอัปเดตเวอร์ชันที่ดาวน์โหลดและตรวจลายเซ็นแล้ว' $node "`"$(Join-Path $app 'server\apply-update.js')`" --watch" $InstallDir @{
     GIV_DATA_DIR = $DataDir; GIV_SERVICE = $AppId; GIV_UPDATE_KEY = (Join-Path $cfg 'update-public.pem')
   } '' 'LocalSystem'
+  }
 
   # ---------------------------------------------------------- first admin
   $env:GIV_DATA_DIR = $DataDir
   $cli = Join-Path $app 'server\cli.js'
-  $users = (& $node $cli list-users)
+  $cliExe = if ($goMode) { Join-Path $bin 'giv.exe' } else { $node }
+  $cliPre = if ($goMode) { @() } else { @($cli) }
+  $users = (& $cliExe @cliPre list-users)
   if (-not $users) {
     Say 'ตั้งบัญชีผู้ดูแลระบบ (Admin) สำหรับเข้าหน้าเว็บ'
     $u = $AdminUser
@@ -304,9 +348,18 @@ $dep
       if ($a -eq $b -and $a.Length -ge 8) { $p = $a } else { Warn 'รหัสไม่ตรงกันหรือสั้นกว่า 8 ตัว ลองใหม่' }
     }
     $OutputEncoding = New-Object System.Text.UTF8Encoding($false)
-    $p | & $node $cli set-user $u admin
+    $p | & $cliExe @cliPre set-user $u admin
     if ($LASTEXITCODE -ne 0) { throw 'สร้างบัญชีผู้ดูแลไม่สำเร็จ' }
     $p = $null
+  }
+
+  # ---------------------------------------------------------- central server (optional)
+  if ($HubUrl -and $PairCode) {
+    if ($goMode) {
+      Say 'เชื่อมต่อเซิร์ฟเวอร์กลาง'
+      & (Join-Path $bin 'giv.exe') connect $HubUrl $PairCode
+      if ($LASTEXITCODE -ne 0) { Warn 'เชื่อมต่อเซิร์ฟเวอร์กลางไม่สำเร็จ (รหัสผิดหรือหมดอายุ?) — เชื่อมต่อทีหลังได้ในหน้าตั้งค่า' }
+    } else { Warn '-HubUrl/-PairCode ใช้ได้กับ giv-windows-amd64.exe เท่านั้น — เชื่อมต่อในหน้าตั้งค่าแทน' }
   }
 
   # ---------------------------------------------------------- firewall (home/work networks only, not public)
@@ -338,7 +391,7 @@ $dep
     New-Item -Path $key -Force | Out-Null
     $props = @{
       DisplayName = 'Guru IT Vision'; Publisher = 'Guru IT'; InstallLocation = $InstallDir
-      DisplayVersion = (Get-Content (Join-Path $app 'package.json') -Raw | ConvertFrom-Json).version
+      DisplayVersion = $(if ($goMode) { (& (Join-Path $bin 'giv.exe') version | Select-Object -First 1) } else { (Get-Content (Join-Path $app 'package.json') -Raw | ConvertFrom-Json).version })
       UninstallString = "powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$(Join-Path $scripts 'uninstall.ps1')`""
     }
     foreach ($k in $props.Keys) { New-ItemProperty -Path $key -Name $k -Value $props[$k] -Force | Out-Null }
