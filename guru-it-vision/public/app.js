@@ -18,6 +18,8 @@ const ICON = {
   prev: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>',
   full: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>',
   events: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><circle cx="12" cy="10" r="2.5"/><path d="M8 17c.6-2.2 2.1-3.3 4-3.3s3.4 1.1 4 3.3"/></svg>',
+  snap: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l1.5-2h7L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>',
+  awake: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M18.4 5.6 17 7M7 17l-1.4 1.4"/></svg>',
   playback: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/><path d="M12 7.5V12l3 2"/></svg>',
   disk: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 14h18"/><circle cx="17" cy="17" r=".8" fill="currentColor"/></svg>',
   menu: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>',
@@ -34,11 +36,34 @@ const state = {
   cameras: [],
   layout: Number(localStorage.giv_layout) || 4,
   quality: localStorage.giv_quality === 'main' ? 'main' : 'sub',
-  zone: '',
+  zone: localStorage.giv_zone || '',
   page: 0,
   brands: {},
 };
 let timers = [];
+
+/* ------------------------------------------------------------ wall mode (whole page full screen) and keep-awake */
+let wake = null;
+async function syncWake() {
+  const want = (localStorage.giv_awake === '1' || document.fullscreenElement) && !document.hidden && /^#\/(live|view)/.test(location.hash || '#/live');
+  try {
+    if (want && !wake && navigator.wakeLock) { wake = await navigator.wakeLock.request('screen'); wake.onrelease = () => { wake = null; }; }
+    else if (!want && wake) { await wake.release(); wake = null; }
+  } catch { /* denied (battery saver, or not https) */ }
+}
+function toggleWall() {
+  if (document.fullscreenElement) document.exitFullscreen();
+  else document.documentElement.requestFullscreen().catch(() => {});
+}
+document.addEventListener('fullscreenchange', () => { document.body.classList.toggle('wall', !!document.fullscreenElement); syncWake(); });
+document.addEventListener('visibilitychange', syncWake);
+window.addEventListener('hashchange', syncWake);
+document.addEventListener('keydown', e => {
+  if (!$('.single') || e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+  const act = { ArrowLeft: 'prevcam', ArrowRight: 'nextcam', f: 'full', s: 'snap' }[e.key];
+  const b = act && $(`.single [data-act="${act}"]`);
+  if (b) { e.preventDefault(); b.click(); }
+});
 
 /* ------------------------------------------------------------ utilities */
 function applyTheme() {
@@ -275,7 +300,13 @@ function renderShell() {
     <div id="layer"></div>`;
   const shell = $('.shell');
   const closePane = () => shell.classList.remove('pane-open');
-  $('[data-act="pane"]').onclick = () => shell.classList.toggle('pane-open');
+  // wide screen: hide / show the folder pane (remembered); narrow screen: slide-in drawer
+  const syncPane = () => document.body.classList.toggle('pane-hidden', localStorage.giv_pane === '0');
+  syncPane();
+  $('[data-act="pane"]').onclick = () => {
+    if (innerWidth > 1000) { localStorage.giv_pane = localStorage.giv_pane === '0' ? '1' : '0'; syncPane(); }
+    else shell.classList.toggle('pane-open');
+  };
   $('[data-act="pane-close"]').onclick = closePane;
   $('#pane').addEventListener('click', e => { if (e.target.closest('a')) closePane(); });
   $('[data-act="theme"]').onclick = e => {
@@ -293,24 +324,36 @@ function selectedCameraId() {
   return (page === 'view' || page === 'playback') && arg ? decodeURIComponent(arg) : '';
 }
 
+const foldState = () => { try { return JSON.parse(localStorage.giv_fold || '{}'); } catch { return {}; } };
+
 function drawTree() {
   const box = $('#tree');
   if (!box) return;
   const q = ($('#tree-q').value || '').trim().toLowerCase();
+  const fold = q ? {} : foldState(); // a search shows every match
   const sel = selectedCameraId();
   const mode = (location.hash || '').startsWith('#/playback') ? 'playback' : 'view';
   const cams = (state.treeCams || []).filter(c => !q || c.name.toLowerCase().includes(q) || String(c.site || '').toLowerCase().includes(q));
   const zones = [...new Set(cams.map(c => c.site || 'ทั่วไป'))];
   const camHtml = c => `<a class="tree-cam ${c.id === sel ? 'on' : ''}" href="#/${mode}/${encodeURIComponent(c.id)}" title="${esc(c.name)}">
       <span class="dot ${dotClass(c.online, c.problem)}"></span><span class="n">${esc(c.name)}</span></a>`;
-  const body = zones.map(z => `<div class="tree-zone">${esc(z)}</div>${cams.filter(c => (c.site || 'ทั่วไป') === z).map(camHtml).join('')}`).join('')
+  const body = zones.map(z => `<button type="button" class="tree-zone" data-fold="z:${esc(z)}" aria-expanded="${!fold['z:' + z]}"><span class="caret">${fold['z:' + z] ? ICON.chev : ICON.down}</span>${esc(z)}</button>${fold['z:' + z] ? '' : cams.filter(c => (c.site || 'ทั่วไป') === z).map(camHtml).join('')}`).join('')
     || `<div class="tree-empty">${q ? 'ไม่พบกล้องที่ค้นหา' : 'ยังไม่มีกล้องในพื้นที่นี้'}</div>`;
   const sites = state.sites.length ? state.sites : [{ id: state.siteId, name: 'พื้นที่นี้', online: true }];
   box.innerHTML = sites.map(s => {
     const here = s.id === state.siteId;
     return `<a class="tree-site ${here ? 'on' : ''}" href="#/live/${encodeURIComponent(s.id)}" title="${esc(s.name)}">
-        <span class="caret">${here ? ICON.down : ICON.chev}</span>${ICON.sites}<span class="n">${esc(s.name)}</span><span class="dot ${dotClass(s.online)}"></span></a>${here ? `<div class="tree-kids">${body}</div>` : ''}`;
+        <span class="caret" ${here ? `data-fold="s:${esc(s.id)}"` : ''}>${here && !fold['s:' + s.id] ? ICON.down : ICON.chev}</span>${ICON.sites}<span class="n">${esc(s.name)}</span><span class="dot ${dotClass(s.online)}"></span></a>${here && !fold['s:' + s.id] ? `<div class="tree-kids">${body}</div>` : ''}`;
   }).join('');
+  box.onclick = e => {
+    const f = e.target.closest('[data-fold]');
+    if (!f) return;
+    e.preventDefault(); // the caret of the open area folds it instead of reloading the page
+    const st = foldState();
+    st[f.dataset.fold] = !st[f.dataset.fold];
+    localStorage.giv_fold = JSON.stringify(st);
+    drawTree();
+  };
 }
 
 function drawStatus() {
@@ -524,6 +567,8 @@ function drawLive() {
         <button data-q="sub" class="${state.quality === 'sub' ? 'on' : ''}">SD</button>
         <button data-q="main" class="${state.quality === 'main' ? 'on' : ''}">HD</button>
       </div>
+      ${navigator.wakeLock ? `<button class="icon-btn ${localStorage.giv_awake === '1' ? 'on' : ''}" data-act="awake" title="ไม่ดับหน้าจอ" aria-label="ไม่ดับหน้าจอ">${ICON.awake}</button>` : ''}
+      ${document.documentElement.requestFullscreen ? `<button class="icon-btn" data-act="wall" title="เต็มจอ" aria-label="เต็มจอ">${ICON.full}</button>` : ''}
     </div>`;
 
   const grid = $('.grid', view);
@@ -550,8 +595,13 @@ function drawLive() {
     state.quality = b.dataset.q; localStorage.giv_quality = state.quality; drawLive();
   });
   view.querySelectorAll('[data-zone]').forEach(b => b.onclick = () => {
-    state.zone = b.dataset.zone; state.page = 0; drawLive();
+    state.zone = b.dataset.zone; localStorage.giv_zone = state.zone; state.page = 0; drawLive();
   });
+  const awakeBtn = $('[data-act="awake"]', view);
+  if (awakeBtn) awakeBtn.onclick = () => { localStorage.giv_awake = localStorage.giv_awake === '1' ? '0' : '1'; awakeBtn.classList.toggle('on', localStorage.giv_awake === '1'); syncWake(); };
+  const wallBtn = $('[data-act="wall"]', view);
+  if (wallBtn) wallBtn.onclick = toggleWall;
+  syncWake();
   view.querySelectorAll('[data-page]').forEach(b => b.onclick = () => {
     state.page = (state.page + Number(b.dataset.page) + pages) % pages; drawLive();
   });
@@ -575,10 +625,19 @@ async function refreshDots() {
 function openSingle(id) {
   const cam = state.cameras.find(c => c.id === id);
   if (!cam) { location.hash = '#/live'; return; }
-  let q = 'main';
-  let ai = false;
-  let sound = false;
+  // the modes stay as the user left them (also after closing the browser)
+  let q = localStorage.giv_s_q === 'sub' ? 'sub' : 'main';
+  let ai = localStorage.giv_s_ai === '1';
+  let sound = localStorage.giv_s_sound === '1' && (navigator.userActivation ? navigator.userActivation.hasBeenActive : true); // browsers refuse sound before the first click
   const layer = $('#layer');
+  const list = state.cameras.filter(c => !state.zone || c.site === state.zone);
+  const cams = list.some(c => c.id === id) ? list : state.cameras;
+  const step = d => {
+    const n = cams[(cams.findIndex(c => c.id === id) + d + cams.length) % cams.length];
+    stopLiveAI(); stopTalk();
+    history.replaceState(null, '', '#/view/' + encodeURIComponent(n.id));
+    openSingle(n.id);
+  };
   const draw = () => {
     layer.innerHTML = `
       <div class="single">
@@ -586,7 +645,12 @@ function openSingle(id) {
           <button class="icon-btn" data-act="back" aria-label="กลับ">${ICON.back}</button>
           <span class="dot ${dotClass(cam.online, cam.problem)}"></span>
           <h2>${esc(cam.name)}</h2>
-          <div class="seg">
+          ${cams.length > 1 ? `<button class="icon-btn" data-act="prevcam" title="กล้องก่อนหน้า (←)" aria-label="กล้องก่อนหน้า">${ICON.prev}</button>
+          <button class="icon-btn" data-act="nextcam" title="กล้องถัดไป (→)" aria-label="กล้องถัดไป">${ICON.chev}</button>` : ''}
+        </header>
+        <div class="stage"></div>
+        <div class="singlebar">
+          <div class="seg" title="คุณภาพภาพ">
             <button data-q="sub" class="${q === 'sub' ? 'on' : ''}">SD</button>
             <button data-q="main" class="${q === 'main' ? 'on' : ''}">HD</button>
           </div>
@@ -594,10 +658,11 @@ function openSingle(id) {
           ${state.me.role === 'admin' ? '<button class="pill" data-act="talk" title="พูดผ่านลำโพงกล้อง (กล้อง 2 ทาง)">พูด</button>' : ''}
           <button class="pill ${ai ? 'on' : ''}" data-act="ai" title="ตรวจจับวัตถุแบบเรียลไทม์">AI สด</button>
           ${ai && state.me.role === 'admin' ? '<button class="pill" data-act="zone" title="ระบุพื้นที่ที่ต้องการตรวจจับ">โซนตรวจจับ</button>' : ''}
+          <span class="spacer"></span>
+          <button class="icon-btn" data-act="snap" title="ถ่ายภาพ (S)" aria-label="ถ่ายภาพ">${ICON.snap}</button>
           <a class="icon-btn" href="#/playback/${encodeURIComponent(cam.id)}" title="ดูย้อนหลัง" aria-label="ดูย้อนหลัง">${ICON.playback}</a>
-          <button class="icon-btn" data-act="full" aria-label="เต็มจอ">${ICON.full}</button>
-        </header>
-        <div class="stage"></div>
+          <button class="icon-btn" data-act="full" title="เต็มจอ (F)" aria-label="เต็มจอ">${ICON.full}</button>
+        </div>
       </div>`;
     const stage = $('.stage', layer);
     stopLiveAI();
@@ -611,6 +676,7 @@ function openSingle(id) {
     // changing mute directly keeps the picture running
     $('[data-act="sound"]', layer).onclick = e => {
       sound = !sound;
+      localStorage.giv_s_sound = sound ? '1' : '0';
       e.currentTarget.classList.toggle('on', sound);
       const v = stage.querySelector('video');
       if (v) { v.muted = !sound; if (sound) v.play().catch(() => {}); }
@@ -626,17 +692,58 @@ function openSingle(id) {
     if (ai && !cam.problem) startLiveAI(stage, cam.id);
     const zoneButton = $('[data-act="zone"]', layer);
     if (zoneButton) zoneButton.onclick = () => zoneEditor(stage, cam.id);
-    $('[data-act="ai"]', layer).onclick = () => { ai = !ai; draw(); };
+    $('[data-act="ai"]', layer).onclick = () => { ai = !ai; localStorage.giv_s_ai = ai ? '1' : '0'; draw(); };
+    const prevcam = $('[data-act="prevcam"]', layer);
+    if (prevcam) { prevcam.onclick = () => step(-1); $('[data-act="nextcam"]', layer).onclick = () => step(1); }
+    $('[data-act="snap"]', layer).onclick = () => {
+      const v = stage.querySelector('video');
+      if (!v || !v.videoWidth) return toast('ยังไม่มีภาพให้บันทึก');
+      const c = document.createElement('canvas');
+      c.width = v.videoWidth; c.height = v.videoHeight;
+      c.getContext('2d').drawImage(v, 0, 0);
+      c.toBlob(blob => {
+        if (!blob) return toast('บันทึกภาพไม่ได้');
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = `${cam.name.replace(/[\\/:*?"<>|]/g, '_')}_${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.jpg`;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+        toast('บันทึกภาพแล้ว');
+      }, 'image/jpeg', 0.92);
+    };
+    // digital zoom: wheel / pinch, drag to pan, double-click toggles. Off while AI boxes are shown (they are drawn unscaled).
+    if (!ai) {
+      const zs = { z: 1, x: 0, y: 0 }, ptr = new Map();
+      const setZ = (z, x = zs.x, y = zs.y) => {
+        zs.z = Math.min(8, Math.max(1, z));
+        const mx = (zs.z - 1) * stage.clientWidth / 2, my = (zs.z - 1) * stage.clientHeight / 2;
+        zs.x = zs.z === 1 ? 0 : Math.max(-mx, Math.min(mx, x));
+        zs.y = zs.z === 1 ? 0 : Math.max(-my, Math.min(my, y));
+        stage.style.setProperty('--z', zs.z); stage.style.setProperty('--x', zs.x + 'px'); stage.style.setProperty('--y', zs.y + 'px');
+        stage.classList.toggle('zoomed', zs.z > 1);
+      };
+      const gap = () => { const [a, b] = [...ptr.values()]; return Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY); };
+      stage.addEventListener('wheel', e => { e.preventDefault(); setZ(zs.z * (e.deltaY < 0 ? 1.25 : 0.8)); }, { passive: false });
+      stage.addEventListener('dblclick', () => setZ(zs.z > 1 ? 1 : 3));
+      stage.addEventListener('pointerdown', e => { ptr.set(e.pointerId, e); });
+      stage.addEventListener('pointermove', e => {
+        const p = ptr.get(e.pointerId);
+        if (!p) return;
+        if (ptr.size === 2) { const d0 = gap(); ptr.set(e.pointerId, e); if (d0) setZ(zs.z * gap() / d0); }
+        else { ptr.set(e.pointerId, e); if (zs.z > 1) setZ(zs.z, zs.x + e.clientX - p.clientX, zs.y + e.clientY - p.clientY); }
+      });
+      for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) stage.addEventListener(ev, e => ptr.delete(e.pointerId));
+    }
     $('[data-act="back"]', layer).onclick = () => (history.length > 1 ? history.back() : (location.hash = '#/live'));
     $('[data-act="full"]', layer).onclick = () => {
-      const root = $('.single', layer);
       const v = stage.querySelector('video');
-      if (root.requestFullscreen) root.requestFullscreen().catch(() => {});
-      else if (v && v.webkitEnterFullscreen) v.webkitEnterFullscreen();
+      if (document.documentElement.requestFullscreen) toggleWall(); // whole page, so the app chrome hides (body.wall)
+      else if (v && v.webkitEnterFullscreen) v.webkitEnterFullscreen(); // iPhone
     };
-    layer.querySelectorAll('[data-q]').forEach(b => b.onclick = () => { q = b.dataset.q; draw(); });
+    layer.querySelectorAll('[data-q]').forEach(b => b.onclick = () => { q = b.dataset.q; localStorage.giv_s_q = q; draw(); });
   };
   draw();
+  syncWake();
 }
 
 /* ------------------------------------------------------------ 2-way audio: speak through the camera */
