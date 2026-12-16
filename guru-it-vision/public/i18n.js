@@ -66,6 +66,7 @@
     'ค่าเริ่มต้น เร็วและแม่นพอดี': 'Default. A good balance of speed and accuracy.',
     'YOLOX-s (ภาพ 640)': 'YOLOX-s (640 px)',
     'จับวัตถุเล็กและไกลได้ดีที่สุด ใช้ CPU มากกว่า ~3 เท่า': 'Best for small and distant objects. Uses about 3× more CPU.',
+    'แม่นยำที่สุด': 'Most accurate', 'แม่นกว่าระดับแม่นยำอีกขั้น ใช้ CPU มากกว่าระดับแม่นยำราว 2–3 เท่า เหมาะเครื่องแรงหรือกล้องไม่กี่ตัว': 'One step more accurate than Accurate. Uses about 2–3× more CPU than Accurate. For powerful machines or few cameras.',
     'โมเดล AI': 'AI model', 'เฉลี่ย': 'avg', 'มิลลิวินาที/ภาพ': 'ms per frame',
     'เปลี่ยนแล้วระบบเริ่ม AI ใหม่ทันที ค่าความเร็วที่เห็นเป็นของเครื่องนี้จริง': 'AI restarts as soon as you change it. The speed shown is measured on this machine.',
     'เปลี่ยนโมเดล AI แล้ว': 'AI model changed',

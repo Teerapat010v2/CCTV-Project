@@ -1070,6 +1070,7 @@ const AI_LEVELS = [
   { id: 'fast', name: 'เร็ว', model: 'YOLOX-nano', note: 'เบาที่สุด เหมาะเครื่องแรงน้อยหรือกล้องหลายตัว แม่นน้อยกว่า' },
   { id: 'balanced', name: 'สมดุล', model: 'YOLOX-tiny', note: 'ค่าเริ่มต้น เร็วและแม่นพอดี' },
   { id: 'accurate', name: 'แม่นยำ', model: 'YOLOX-s (640 px)', note: 'จับวัตถุเล็กและไกลได้ดีที่สุด ใช้ CPU มากกว่า ~3 เท่า' },
+  { id: 'best', name: 'แม่นยำที่สุด', model: 'YOLOX-m (640 px)', note: 'แม่นกว่าระดับแม่นยำอีกขั้น ใช้ CPU มากกว่าระดับแม่นยำราว 2–3 เท่า เหมาะเครื่องแรงหรือกล้องไม่กี่ตัว' },
 ];
 
 function aiLevelCard(ai) {

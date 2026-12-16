@@ -1,0 +1,118 @@
+// giv is the Guru IT Vision server and admin CLI in one binary.
+//
+//	giv                                   run the server
+//	printf '%s' "$PASS" | giv set-user <username> [admin|viewer]
+//	giv list-users
+//	giv hub-token [new]
+package main
+
+import (
+	"bufio"
+	"fmt"
+	"io"
+	"log"
+	"os"
+	"os/signal"
+	"strings"
+	"syscall"
+
+	"giv/internal/auth"
+	"giv/internal/server"
+	"giv/internal/store"
+	"giv/public"
+)
+
+func main() {
+	log.SetFlags(log.LstdFlags | log.Lmsgprefix)
+	if len(os.Args) > 1 {
+		os.Exit(cli(os.Args[1:]))
+	}
+	srv := server.New(server.ConfigFromEnv(public.FS))
+	done := make(chan struct{})
+	go func() {
+		sig := make(chan os.Signal, 1)
+		signal.Notify(sig, syscall.SIGINT, syscall.SIGTERM)
+		<-sig
+		srv.Stop()
+		close(done)
+	}()
+	if len(store.Users()) == 0 {
+		log.Println("No users yet. Create one with: giv set-user admin admin  (password on stdin)")
+	}
+	if err := srv.Run(); err != nil {
+		log.Fatal(err)
+	}
+	<-done
+}
+
+func cli(args []string) int {
+	cmd := args[0]
+	switch cmd {
+	case "list-users":
+		for _, u := range store.Users() {
+			fmt.Printf("%s\t%s\n", store.Str(u, "username"), store.Str(u, "role"))
+		}
+		return 0
+	case "set-user":
+		if len(args) < 2 {
+			break
+		}
+		username, err := auth.ValidateUsername(args[1])
+		if err != nil {
+			return fail(err)
+		}
+		role := "admin"
+		if len(args) > 2 && args[2] == "viewer" {
+			role = "viewer"
+		}
+		raw, _ := io.ReadAll(bufio.NewReader(os.Stdin))
+		password, err := auth.ValidatePassword(strings.TrimSuffix(strings.TrimSuffix(string(raw), "\n"), "\r"))
+		if err != nil {
+			return fail(err)
+		}
+		hash, err := auth.Hash(password)
+		if err != nil {
+			return fail(err)
+		}
+		created := true
+		err = store.UpdateUsers(func(l []store.Obj) ([]store.Obj, error) {
+			for i, u := range l {
+				if store.Str(u, "username") == username {
+					n := make(store.Obj, len(u)+2)
+					for k, v := range u {
+						n[k] = v
+					}
+					n["role"], n["hash"], n["ver"] = role, hash, store.Num(u, "ver")+1
+					l[i] = n
+					created = false
+					return l, nil
+				}
+			}
+			return append(l, store.Obj{"username": username, "role": role, "hash": hash, "ver": float64(0)}), nil
+		})
+		if err != nil {
+			return fail(err)
+		}
+		verb := "updated"
+		if created {
+			verb = "created"
+		}
+		fmt.Printf("%s user %q (%s)\n", verb, username, role)
+		return 0
+	case "hub-token":
+		// Key that lets a central Guru IT Vision hub show this server's cameras. `hub-token new` replaces it.
+		t := store.HubToken()
+		if t == "" || (len(args) > 1 && args[1] == "new") {
+			t = store.NewHubToken()
+		}
+		fmt.Println(t)
+		return 0
+	}
+	fmt.Println("usage: set-user <username> [admin|viewer]  (password on stdin) | list-users | hub-token [new]")
+	return 1
+}
+
+func fail(err error) int {
+	fmt.Fprintln(os.Stderr, "error:", err)
+	return 1
+}

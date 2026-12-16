@@ -21,7 +21,6 @@ warn() { printf '\033[1;33m!!\033[0m %s\n' "$*"; }
 die()  { printf '\033[1;31mERROR:\033[0m %s\n' "$*" >&2; exit 1; }
 
 [[ $EUID -eq 0 ]] || die "ต้องรันด้วย sudo:  sudo bash install.sh"
-[[ -f "$SRC_DIR/server/app.js" ]] || die "ไม่พบไฟล์แอปใน $SRC_DIR"
 command -v systemctl >/dev/null || die "เครื่องนี้ไม่มี systemd"
 for c in curl tar ss sha256sum; do command -v "$c" >/dev/null || die "ไม่พบคำสั่ง $c"; done
 
@@ -30,6 +29,12 @@ case "$(uname -m)" in
   aarch64) GO_ARCH=arm64; NODE_ARCH=arm64 ;;
   *) die "ไม่รองรับสถาปัตยกรรม $(uname -m)" ;;
 esac
+
+# Go build (tools/build-go.sh) next to this script: run the single binary. Otherwise the Node app is installed.
+GIV_BIN="$SRC_DIR/giv-linux-$GO_ARCH"
+GO_MODE=0
+[[ -f "$GIV_BIN" ]] && GO_MODE=1
+[[ $GO_MODE -eq 1 || -f "$SRC_DIR/server/app.js" ]] || die "ไม่พบไฟล์แอปใน $SRC_DIR (ต้องมี server/app.js หรือ giv-linux-$GO_ARCH)"
 
 UPGRADE=0
 [[ -f "$INSTALL_DIR/.installed" ]] && UPGRADE=1
@@ -136,9 +141,9 @@ if [[ ! -f "$AI_DIR/yolox_tiny.onnx" || ! -d "$AI_DIR/node_modules/onnxruntime-n
   fi
 fi
 
-# The other two model levels (fast / accurate, 4 MB and 36 MB) so the admin can switch in the web UI.
+# The other model levels (fast / accurate / best, 4, 36 and 101 MB) so the admin can switch in the web UI.
 if [[ -d "$AI_DIR/node_modules/onnxruntime-node" ]]; then
-  for entry in "yolox_nano.onnx:c789161ed43c8269fcd4e67c67eeeb4e80c622da2eb296a20bc6007bd18a0b7d" "yolox_s.onnx:c5c2d13e59ae883e6af3b45daea64af4833a4951c92d116ec270d9ddbe998063"; do
+  for entry in "yolox_nano.onnx:c789161ed43c8269fcd4e67c67eeeb4e80c622da2eb296a20bc6007bd18a0b7d" "yolox_s.onnx:c5c2d13e59ae883e6af3b45daea64af4833a4951c92d116ec270d9ddbe998063" "yolox_m.onnx:21ff6cfdeb53b013bac2249599e55f00bff3cfdfdab37ed7a4620818c1d15b3f"; do
     m="${entry%%:*}"; sha="${entry##*:}"
     [[ -f "$AI_DIR/$m" ]] && continue
     say "ดาวน์โหลดโมเดล AI เพิ่ม: $m"
@@ -154,7 +159,12 @@ fi
 say "ติดตั้งไฟล์แอป"
 rm -rf "$INSTALL_DIR/app.new"
 mkdir -p "$INSTALL_DIR/app.new"
-cp -a "$SRC_DIR/server" "$SRC_DIR/public" "$SRC_DIR/package.json" "$INSTALL_DIR/app.new/"
+if [[ $GO_MODE -eq 1 ]]; then
+  install -m 755 "$GIV_BIN" "$INSTALL_DIR/bin/giv.new" && mv -f "$INSTALL_DIR/bin/giv.new" "$INSTALL_DIR/bin/giv"
+  mkdir -p "$AI_DIR" && install -m 644 "$SRC_DIR/ai/helper.js" "$AI_DIR/helper.js" # AI runs in a Node helper next to the model
+else
+  cp -a "$SRC_DIR/server" "$SRC_DIR/public" "$SRC_DIR/package.json" "$INSTALL_DIR/app.new/"
+fi
 rm -rf "$INSTALL_DIR/app"
 mv "$INSTALL_DIR/app.new" "$INSTALL_DIR/app"
 install -m 755 "$SRC_DIR/uninstall.sh" "$INSTALL_DIR/uninstall.sh"
@@ -181,7 +191,7 @@ GIV_GO2RTC_URL=http://127.0.0.1:$GO2RTC_API_PORT
 GIV_RTSP_URL=rtsp://127.0.0.1:$RTSP_PORT
 GIV_REC_DIR=$REC_DIR
 GIV_AI_DIR=$AI_DIR
-GIV_SELF_UPDATE=1
+$([[ $GO_MODE -eq 1 ]] && echo "GIV_NODE=$NODE" || echo "GIV_SELF_UPDATE=1")
 GIV_FFMPEG=$(command -v ffmpeg || echo ffmpeg)
 NODE_ENV=production
 EOF
@@ -253,7 +263,7 @@ User=$APP_USER
 Group=$APP_USER
 EnvironmentFile=$INSTALL_DIR/config/app.env
 WorkingDirectory=$INSTALL_DIR/app
-ExecStart=$NODE $INSTALL_DIR/app/server/app.js
+ExecStart=$([[ $GO_MODE -eq 1 ]] && echo "$INSTALL_DIR/bin/giv" || echo "$NODE $INSTALL_DIR/app/server/app.js")
 Restart=always
 RestartSec=3
 # stop the FFmpeg recorders together with the app
@@ -268,6 +278,7 @@ ReadWritePaths=$INSTALL_DIR/data $REC_DIR
 WantedBy=multi-user.target
 EOF
 
+if [[ $GO_MODE -eq 0 ]]; then
 # Software update: the web app downloads and verifies a package into data/update; this root-only unit
 # (started by the path unit below) checks the signature again and swaps the files.
 cat > "/etc/systemd/system/$APP_ID-update.service" <<UNIT
@@ -291,9 +302,16 @@ WantedBy=multi-user.target
 UNIT
 systemctl daemon-reload
 systemctl enable --now "$APP_ID-update.path" >/dev/null
+else
+  # the single binary cannot swap itself under ProtectSystem=strict: upgrade by running this installer with the new giv-linux-* file
+  systemctl disable --now "$APP_ID-update.path" >/dev/null 2>&1 || true
+  rm -f "/etc/systemd/system/$APP_ID-update.path" "/etc/systemd/system/$APP_ID-update.service"
+  systemctl daemon-reload
+fi
 
 # ---------------------------------------------------------------- first admin
-run_cli() { runuser -u "$APP_USER" -- env GIV_DATA_DIR="$INSTALL_DIR/data" "$NODE" "$INSTALL_DIR/app/server/cli.js" "$@"; }
+if [[ $GO_MODE -eq 1 ]]; then CLI=("$INSTALL_DIR/bin/giv"); else CLI=("$NODE" "$INSTALL_DIR/app/server/cli.js"); fi
+run_cli() { runuser -u "$APP_USER" -- env GIV_DATA_DIR="$INSTALL_DIR/data" "${CLI[@]}" "$@"; }
 
 if [[ -z "$(run_cli list-users)" ]]; then
   say "ตั้งบัญชีผู้ดูแลระบบ (Admin) สำหรับเข้าหน้าเว็บ"

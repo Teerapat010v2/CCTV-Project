@@ -11,12 +11,13 @@ const events = require('./events');
 const recorder = require('./recorder');
 
 const AI_DIR = process.env.GIV_AI_DIR || path.join(__dirname, '..', 'ai');
-// Three speed/accuracy levels, all YOLOX (Apache-2.0, trained on the public COCO dataset).
-// Published COCO accuracy (mAP): nano 25.8, tiny 32.8, s 40.5. Input size is fixed by each model.
+// Four speed/accuracy levels, all YOLOX (Apache-2.0, trained on the public COCO dataset).
+// Published COCO accuracy (mAP): nano 25.8, tiny 32.8, s 40.5, m 46.9. Input size is fixed by each model.
 const PROFILES = {
   fast: { file: 'yolox_nano.onnx', size: 416 },
   balanced: { file: 'yolox_tiny.onnx', size: 416 },
   accurate: { file: 'yolox_s.onnx', size: 640 },
+  best: { file: 'yolox_m.onnx', size: 640 }, // same 85-column output as the others, so the worker needs no change
 };
 let profile = 'balanced';
 const modelPath = () => process.env.GIV_AI_MODEL || path.join(AI_DIR, PROFILES[profile].file);
