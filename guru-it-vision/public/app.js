@@ -830,6 +830,16 @@ function stopLiveAI() {
   liveAI = null;
 }
 
+// A box missing from one result (a score dipping under the threshold) stays for one more result,
+// so borderline objects do not blink. Boxes are [x1, y1, x2, y2] fractions.
+function holdBoxes(prev, next) {
+  const iou = (a, b) => {
+    const w = Math.max(0, Math.min(a[2], b[2]) - Math.max(a[0], b[0])), h = Math.max(0, Math.min(a[3], b[3]) - Math.max(a[1], b[1]));
+    return (w * h) / ((a[2] - a[0]) * (a[3] - a[1]) + (b[2] - b[0]) * (b[3] - b[1]) - w * h || 1);
+  };
+  return next.concat(prev.filter(p => !p.held && !next.some(n => n.l === p.l && iou(n.b, p.b) > 0.3)).map(p => ({ ...p, held: true })));
+}
+
 function startLiveAI(stage, camId) {
   const canvas = document.createElement('canvas');
   canvas.className = 'ai-canvas';
@@ -838,17 +848,22 @@ function startLiveAI(stage, camId) {
   status.textContent = 'AI กำลังเริ่ม…';
   stage.append(canvas, status);
   const source = new EventSource(`${siteBase()}/api/detect/live?cam=${encodeURIComponent(camId)}`);
-  const me = liveAI = { source, canvas, status, fade: 0 };
+  const me = liveAI = { source, canvas, status, fade: 0, last: 0, gap: 0, objects: [] };
   source.onmessage = e => {
     if (liveAI !== me) return;
     const msg = JSON.parse(e.data);
     if (msg.error) { source.close(); status.textContent = '⚠ ' + msg.error; return; }
-    drawBoxes(stage, canvas, msg.objects);
+    me.objects = holdBoxes(me.objects, msg.objects);
+    drawBoxes(stage, canvas, me.objects);
     const counts = {};
-    for (const o of msg.objects) counts[o.l] = (counts[o.l] || 0) + 1;
+    for (const o of me.objects) counts[o.l] = (counts[o.l] || 0) + 1;
     status.textContent = Object.entries(counts).map(([l, n]) => `${OBJECTS[l] || l} ${n}`).join(' · ') || 'ไม่พบวัตถุ';
+    // results come every 1-3 s on a busy CPU: clear only after three missed results (at least 4 s)
+    const now = Date.now();
+    if (me.last) me.gap = me.gap ? me.gap * 0.7 + (now - me.last) * 0.3 : now - me.last;
+    me.last = now;
     clearTimeout(me.fade);
-    me.fade = setTimeout(() => drawBoxes(stage, canvas, []), 2000);
+    me.fade = setTimeout(() => { me.objects = []; drawBoxes(stage, canvas, []); }, Math.max(4000, 3 * me.gap));
   };
 }
 
