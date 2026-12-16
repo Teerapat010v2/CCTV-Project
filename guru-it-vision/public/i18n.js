@@ -204,6 +204,13 @@
     // ---- settings
     'การแสดงผล': 'Appearance', 'อัตโนมัติ': 'Automatic', 'กลางวัน': 'Light', 'กลางคืน': 'Dark', 'ความปลอดภัย': 'Security', 'ภาษา': 'Language',
     'รหัสผ่านเดิม': 'Current password', 'รหัสผ่านใหม่': 'New password', 'ระบบ': 'System', 'ชื่อระบบ (แสดงบนหน้าเว็บและแอป)': 'System name (shown on the web page and app)',
+    'แจ้งเตือนเหตุการณ์ AI': 'AI event alerts', 'เมื่อ AI พบสิ่งใหม่ ระบบส่งข้อความไปที่ Telegram (พร้อมภาพ) หรือ LINE (ข้อความอย่างเดียว) ตั้งอย่างน้อยหนึ่งช่องทาง': 'When the AI finds something new, a message is sent to Telegram (with the snapshot) or LINE (text only). Set at least one channel.',
+    'LINE user หรือ group ID': 'LINE user or group ID', 'แจ้งเมื่อพบ (person, car, dog … คั่นด้วยจุลภาค)': 'Alert when it finds (person, car, dog … comma separated)',
+    'ช่วงห่างต่อกล้อง (วินาที)': 'Gap per camera (seconds)', 'ตั้งไว้แล้ว (เว้นว่างเพื่อใช้ค่าเดิม)': 'Already set (leave empty to keep it)', 'ส่งข้อความทดสอบ': 'Send a test message',
+    'กำลังส่ง…': 'Sending…', 'ส่งแล้ว': 'Sent', 'โทเค็นไม่ถูกต้อง': 'Invalid token', 'ยังไม่ได้ตั้งค่าช่องทางแจ้งเตือน': 'No alert channel is set up',
+    'Chat ID ของ Telegram ต้องเป็นตัวเลข (หรือ @ชื่อช่อง)': 'The Telegram chat ID must be a number (or @channelname)',
+    'LINE user/group ID ต้องขึ้นต้นด้วย U, C หรือ R ตามด้วยอักขระ 32 ตัว': 'The LINE user/group ID must start with U, C or R followed by 32 characters',
+    'ช่วงห่างระหว่างการแจ้งเตือนต้องอยู่ระหว่าง 5 ถึง 3600 วินาที': 'The gap between alerts must be 5 to 3600 seconds',
     'ที่อยู่เซิร์ฟเวอร์อัปเดต': 'Update server address', 'ระบบสตรีม: กำลังตรวจสอบ…': 'Streaming engine: checking…', 'อัปเดตซอฟต์แวร์': 'Software update',
     'กำลังตรวจสอบ…': 'Checking…', 'เปลี่ยนรหัสผ่านแล้ว': 'Password changed', 'ระบบสตรีม (go2rtc) ทำงานปกติ': 'Streaming engine (go2rtc) is running',
     'ระบบสตรีม (go2rtc) ไม่ตอบสนอง': 'Streaming engine (go2rtc) is not responding', 'ยังไม่ได้ตรวจสอบ': 'Not checked yet', 'เป็นเวอร์ชันล่าสุดแล้ว': 'You are up to date',

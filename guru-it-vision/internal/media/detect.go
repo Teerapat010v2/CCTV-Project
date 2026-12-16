@@ -622,6 +622,9 @@ func overlap(a, b [4]float64) float64 {
 
 func jsRound(x float64) float64 { return math.Floor(x + 0.5) }
 
+// OnEvent, when set (before detection starts), is called after every stored event.
+var OnEvent func(camID string, ev Event)
+
 // handle matches the found objects against the camera's tracks and writes an event (and a
 // snapshot) when something new appeared.
 func handle(camID string, frame []byte, found []Object, at int64, size int) {
@@ -698,6 +701,9 @@ func handle(camID string, frame []byte, found []Object, at int64, size int) {
 	stats.Events++
 	dmu.Unlock()
 	saveThumbFn(camID, frame, ev.Thumb, size)
+	if f := OnEvent; f != nil {
+		f(camID, ev)
+	}
 }
 
 func saveThumb(camID string, frame []byte, name string, size int) {

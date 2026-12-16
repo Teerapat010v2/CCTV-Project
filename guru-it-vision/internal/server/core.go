@@ -251,7 +251,7 @@ func siteActionAllowed(method, path, role string) bool {
 		return false
 	}
 	switch path {
-	case "/api/brands", "/api/devices", "/api/storage", "/api/ai", "/api/detect/zone", "/api/update":
+	case "/api/brands", "/api/devices", "/api/storage", "/api/ai", "/api/detect/zone", "/api/update", "/api/notify", "/api/notify/test":
 		return true
 	}
 	return adminSitePath.MatchString(path)

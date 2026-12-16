@@ -98,7 +98,8 @@ func (s *Server) localAPI(w http.ResponseWriter, r *http.Request, p string, q ur
 	m := r.Method
 	scoped := p == "/api/cameras" || p == "/api/stream.m3u8" || strings.HasPrefix(p, "/api/hls/") || p == "/api/brands" ||
 		strings.HasPrefix(p, "/api/devices") || strings.HasPrefix(p, "/api/recordings") || p == "/api/storage" ||
-		strings.HasPrefix(p, "/api/events") || p == "/api/detect/live" || p == "/api/ai" || p == "/api/detect/zone"
+		strings.HasPrefix(p, "/api/events") || p == "/api/detect/live" || p == "/api/ai" || p == "/api/detect/zone" ||
+		strings.HasPrefix(p, "/api/notify")
 	if scoped {
 		if !siteAllowed(me, Local) {
 			return true, fail(403, "ไม่มีสิทธิ์ดูพื้นที่นี้")
@@ -133,6 +134,8 @@ func (s *Server) localAPI(w http.ResponseWriter, r *http.Request, p string, q ur
 		return true, s.detectZone(w, r, q, who)
 	case p == "/api/ai":
 		return true, s.aiAPI(w, r, who)
+	case strings.HasPrefix(p, "/api/notify"):
+		return true, s.notifyAPI(w, r, p, who)
 	case p == "/api/events" && m == "GET":
 		return true, s.eventsList(w, q)
 	case p == "/api/events/thumb" && m == "GET":
@@ -664,6 +667,7 @@ func (s *Server) startBackground() {
 	if h, ok := set["hub"].(map[string]any); ok && store.Str(h, "url") != "" && store.HubToken() != "" {
 		hub.Connect(s, store.Str(h, "url"), store.HubToken())
 	}
+	media.OnEvent = s.notifyEvent
 	if z, ok := set["aiZones"].(map[string]any); ok {
 		media.SetZones(z)
 	}

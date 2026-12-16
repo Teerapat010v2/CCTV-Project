@@ -103,6 +103,31 @@ function formData(form) {
   return Object.fromEntries(new FormData(form).entries());
 }
 
+// Alert settings: the secrets are never sent back, so an empty token field keeps the saved one.
+async function drawNotify(f) {
+  const msg = f.querySelector('[data-notify-msg]');
+  const fill = n => {
+    f.telegramChat.value = n.telegramChat || ''; f.lineTo.value = n.lineTo || '';
+    f.labels.value = n.labels || ''; f.cooldown.value = n.cooldown || '';
+    f.telegramToken.value = f.lineToken.value = '';
+    f.telegramToken.placeholder = n.hasTelegramToken ? 'ตั้งไว้แล้ว (เว้นว่างเพื่อใช้ค่าเดิม)' : '';
+    f.lineToken.placeholder = n.hasLineToken ? 'ตั้งไว้แล้ว (เว้นว่างเพื่อใช้ค่าเดิม)' : '';
+  };
+  try { fill(await api('/api/notify')); } catch (err) { msg.textContent = err.message; }
+  f.onsubmit = async e => {
+    e.preventDefault();
+    try { fill(await api('/api/notify', { method: 'PUT', body: formData(f) })); toast('บันทึกแล้ว'); }
+    catch (err) { toast(err.message); }
+  };
+  f.querySelector('[data-notify-test]').onclick = async () => {
+    msg.textContent = 'กำลังส่ง…';
+    try {
+      const r = await api('/api/notify/test', { method: 'POST' });
+      msg.textContent = Object.entries(r).map(([k, v]) => k + ': ' + (v === 'ok' ? 'ส่งแล้ว' : v)).join(' · ');
+    } catch (err) { msg.textContent = err.message; }
+  };
+}
+
 function clearTimers() {
   timers.forEach(clearInterval);
   timers = [];
@@ -2348,6 +2373,19 @@ async function renderMe() {
         <div class="muted" data-health>ระบบสตรีม: กำลังตรวจสอบ…</div>
       </form>
     </div>
+    <div class="section"><h3>แจ้งเตือนเหตุการณ์ AI</h3>
+      <form class="card" data-notify>
+        <div class="muted">เมื่อ AI พบสิ่งใหม่ ระบบส่งข้อความไปที่ Telegram (พร้อมภาพ) หรือ LINE (ข้อความอย่างเดียว) ตั้งอย่างน้อยหนึ่งช่องทาง</div>
+        <label class="field"><span>Telegram bot token</span><input class="input" name="telegramToken" type="password" autocomplete="off"></label>
+        <label class="field"><span>Telegram chat ID</span><input class="input" name="telegramChat" inputmode="numeric"></label>
+        <label class="field"><span>LINE channel access token</span><input class="input" name="lineToken" type="password" autocomplete="off"></label>
+        <label class="field"><span>LINE user หรือ group ID</span><input class="input" name="lineTo"></label>
+        <label class="field"><span>แจ้งเมื่อพบ (person, car, dog … คั่นด้วยจุลภาค)</span><input class="input" name="labels"></label>
+        <label class="field"><span>ช่วงห่างต่อกล้อง (วินาที)</span><input class="input" name="cooldown" inputmode="numeric"></label>
+        <div class="actions"><button class="btn" type="submit">บันทึก</button><button class="btn ghost" type="button" data-notify-test>ส่งข้อความทดสอบ</button></div>
+        <div class="muted" data-notify-msg></div>
+      </form>
+    </div>
     <div class="section"><h3>เชื่อมต่อบริการ</h3><div class="card" data-hub>กำลังตรวจสอบ…</div></div>
     <div class="section"><h3>อัปเดตซอฟต์แวร์</h3><div class="card" data-update>กำลังตรวจสอบ…</div></div>` : ''}
     <div class="section muted" style="text-align:center;font-size:13px">${esc(state.me.appName)} · v${esc(state.me.version)}</div>`;
@@ -2378,6 +2416,7 @@ async function renderMe() {
       } catch (err) { toast(err.message); }
     };
     drawUpdate($('[data-update]', view), null);
+    drawNotify($('[data-notify]', view));
     drawHub($('[data-hub]', view));
     api('/api/health').then(h => {
       $('[data-health]', view).innerHTML = h.streamEngine
