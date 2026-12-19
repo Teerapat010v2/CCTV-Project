@@ -1,0 +1,63 @@
+GURU IT VISION - SOFTWARE LICENSE AGREEMENT
+
+Copyright (c) 2026 Guru IT. All rights reserved.
+
+[OWNER TO COMPLETE BEFORE DISTRIBUTION: full legal name and address of the licensor, and the
+governing law and courts in section 9. This text is a starting point and must be reviewed by a
+lawyer; see docs/LICENSING.md.]
+
+This agreement is between the licensor named above ("Guru IT") and the person or company that
+installs or uses Guru IT Vision ("you"). By installing or using the software you accept it.
+
+1. What you may do
+   Guru IT grants you a non-exclusive, non-transferable licence to install and use the software on
+   the number of servers stated in your order or quote, for your own internal business purposes,
+   and to make one backup copy.
+
+2. What you may not do
+   You may not (a) copy, sell, rent, lend, sublicense or give the software to anyone else;
+   (b) offer it to third parties as a hosted or managed service unless Guru IT agrees in writing;
+   (c) reverse engineer, decompile or disassemble it, except as the law allows despite this
+   restriction; (d) remove or change copyright, licence or attribution notices.
+
+3. Other people's software
+   The product uses third-party components (go2rtc, FFmpeg, Node.js, ONNX Runtime, YOLOX models,
+   and others) that have their own licences. They are listed in THIRD_PARTY_NOTICES.md. Those
+   licences apply to those components, not to this agreement, and nothing here limits your rights
+   under them.
+
+4. Your responsibilities
+   You are responsible for using cameras and recordings lawfully, including telling people that
+   they are being filmed, keeping recordings secure, and following the data-protection and
+   surveillance laws that apply to you (for example, the Personal Data Protection Act in Thailand).
+   Guru IT does not control what you record or who you let watch it.
+   Detections by the artificial-intelligence features are estimates. They can miss an event or
+   report one that did not happen. Do not rely on them alone for safety or security decisions.
+
+5. Updates
+   The software can check for, download and install updates that Guru IT signs. Updates are covered
+   by this agreement unless they come with their own terms.
+
+6. No warranty
+   The software is provided "as is". To the fullest extent the law allows, Guru IT gives no
+   warranty of any kind, including fitness for a particular purpose, uninterrupted operation, or
+   that it will detect every event. Rights you have under mandatory law are not affected.
+
+7. Limit of liability
+   To the fullest extent the law allows, Guru IT is not liable for indirect or consequential loss,
+   loss of data, loss of profit, or loss caused by an event the software did not detect or record.
+   Its total liability for any claim is limited to the amount you paid for the licence in the 12
+   months before the claim. Liability that the law does not allow to be limited is not limited.
+
+8. Ending the agreement
+   This agreement ends if you break it. Guru IT may also end it on notice if you stop paying
+   agreed fees. When it ends you stop using the software and delete all copies.
+
+9. Law and disputes
+   [OWNER TO COMPLETE: governing law and courts.]
+
+10. Everything else
+   This is the whole agreement about the software. Changes must be in writing. If part of it is
+   not enforceable, the rest still applies. Product and company names (for example Hikvision,
+   Dahua, Uniview, Reolink, TP-Link, Axis, ONVIF) belong to their owners; Guru IT is not
+   affiliated with them and names them only to say which cameras the software works with.

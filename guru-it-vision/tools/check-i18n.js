@@ -9,7 +9,8 @@ const sandbox = { window: {}, localStorage: { giv_lang: 'en' }, navigator: { lan
 vm.runInNewContext(fs.readFileSync(path.join(root, 'public', 'i18n.js'), 'utf8'), sandbox);
 const { tr } = sandbox.window.i18n;
 const THAI = /[\u0E00-\u0E7F]/;
-const files = ['public/app.js', 'server/app.js', 'server/auth.js', 'server/brands.js', 'server/rtsp.js', 'server/recorder.js', 'server/discover.js', 'server/detect.js', 'server/updater.js'];
+const webFiles = ['public/app.js', ...fs.readdirSync(path.join(root, 'public', 'js')).sort().map(f => 'public/js/' + f)];
+const files = [...webFiles, 'server/app.js', 'server/auth.js', 'server/brands.js', 'server/rtsp.js', 'server/recorder.js', 'server/discover.js', 'server/detect.js', 'server/updater.js'];
 let missing = 0;
 for (const f of files) {
   for (const line of fs.readFileSync(path.join(root, f), 'utf8').split('\n')) {

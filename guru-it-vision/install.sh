@@ -178,6 +178,7 @@ install -m 755 "$SRC_DIR/uninstall.sh" "$INSTALL_DIR/uninstall.sh"
 install -m 755 "$SRC_DIR/enable-https.sh" "$INSTALL_DIR/enable-https.sh"
 install -m 755 "$SRC_DIR/prepare-disk.sh" "$INSTALL_DIR/prepare-disk.sh"
 [[ -f "$SRC_DIR/update-public.pem" ]] && install -m 644 "$SRC_DIR/update-public.pem" "$INSTALL_DIR/config/update-public.pem"
+for f in LICENSE THIRD_PARTY_NOTICES.md; do [[ -f "$SRC_DIR/$f" ]] && install -m 644 "$SRC_DIR/$f" "$INSTALL_DIR/$f"; done # licence texts travel with the program
 chown -R root:root "$INSTALL_DIR/app" "$INSTALL_DIR/bin" "$INSTALL_DIR/runtime"
 # Files copied from Windows (scp) can arrive as 0700/0600; the service user must be able to read them.
 chmod -R u=rwX,go=rX "$INSTALL_DIR/app"

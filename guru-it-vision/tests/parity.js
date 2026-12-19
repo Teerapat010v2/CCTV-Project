@@ -50,7 +50,7 @@ const cookieOf = r => ((r.headers['set-cookie'] || [])[0] || '').split(';')[0];
   rec('public', await req('GET', '/api/public'));
   const idx = await req('GET', '/');
   rec('index', idx, `ctype=${idx.headers['content-type']} csp=${!!idx.headers['content-security-policy']} xcto=${idx.headers['x-content-type-options']} xfo=${idx.headers['x-frame-options']}`);
-  for (const p of ['/app.js', '/app.css', '/i18n.js', '/icon.svg', '/index.html']) { const r = await req('GET', p); out.push(`static ${p} ${r.status} ${r.headers['content-type']} ${r.headers['cache-control']}`); }
+  for (const p of ['/app.js', '/js/core.js', '/js/live.js', '/app.css', '/i18n.js', '/icon.svg', '/index.html']) { const r = await req('GET', p); out.push(`static ${p} ${r.status} ${r.headers['content-type']} ${r.headers['cache-control']}`); }
   rec('manifest', await req('GET', '/manifest.webmanifest'));
   rec('static-404', await req('GET', '/nope.txt'));
   rec('static-traversal', await req('GET', '/..%2f..%2fpackage.json'));

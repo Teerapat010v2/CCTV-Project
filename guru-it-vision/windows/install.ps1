@@ -230,6 +230,7 @@ try {
   $cfg = Join-Path $InstallDir 'config'
   New-Item -ItemType Directory -Force -Path $cfg | Out-Null
   if (Test-Path (Join-Path $src 'update-public.pem')) { Copy-Item (Join-Path $src 'update-public.pem') (Join-Path $cfg 'update-public.pem') -Force }
+  foreach ($n in 'LICENSE', 'THIRD_PARTY_NOTICES.md') { if (Test-Path (Join-Path $src $n)) { Copy-Item (Join-Path $src $n) (Join-Path $InstallDir $n) -Force } } # licence texts travel with the program
   $scripts = Join-Path $InstallDir 'windows'
   New-Item -ItemType Directory -Force -Path $scripts | Out-Null
   Get-ChildItem $here -File | Where-Object { $_.Extension -in '.ps1', '.bat' } | Copy-Item -Destination $scripts -Force

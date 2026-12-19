@@ -9,7 +9,7 @@
 
 ## ยี่ห้อที่รองรับ
 Hikvision / HiLook, Dahua / Imou, Uniview, Reolink, TP-Link VIGI / Tapo, Axis, ยี่ห้ออื่นที่รองรับ ONVIF และกล้องที่ใส่ RTSP URL เองได้
-(ถ้าต้องการเพิ่มยี่ห้อ ให้แก้ไฟล์ `server/brands.js`)
+(ถ้าต้องการเพิ่มยี่ห้อ ให้แก้ไฟล์ `internal/cam/brands.go`)
 
 ## ติดตั้งบนเซิร์ฟเวอร์ใหม่ (Ubuntu 22.04 / 24.04, Debian 12)
 1. คัดลอกโฟลเดอร์นี้ไปที่เซิร์ฟเวอร์ เช่น จาก Windows:
@@ -154,17 +154,8 @@ sudo bash /opt/guru-it-vision/uninstall.sh
 - ถ้าต้องการดูจากนอกบริษัท ให้ใช้ VPN (เช่น WireGuard) **ห้าม port-forward พอร์ตกล้องออกอินเทอร์เน็ต**
 
 ## ไฟล์ในโปรเจกต์
-```
-server/app.js      เว็บเซิร์ฟเวอร์ + API + proxy ไปยัง go2rtc
-server/brands.js   รูปแบบ URL ของแต่ละยี่ห้อ
-server/go2rtc.js   ซิงก์รายชื่อกล้องเข้า go2rtc
-server/auth.js     ระบบล็อกอิน
-server/store.js    เก็บข้อมูลเป็นไฟล์ JSON
-server/cli.js      คำสั่งจัดการผู้ใช้จาก terminal
-public/            หน้าเว็บ (HTML/CSS/JS ไม่มีขั้นตอน build)
-install.sh         ติดตั้ง / อัปเกรด
-uninstall.sh       ถอนการติดตั้ง
-```
+ดูโครงสร้างโค้ดและไฟล์ที่ต้องแก้ในแต่ละงานที่ [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) เรื่องไลเซนส์ของเราและของส่วนประกอบที่ใช้ดู
+[LICENSE](LICENSE), [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) และ [docs/LICENSING.md](docs/LICENSING.md)
 
 ## ยังไม่มีในเวอร์ชันนี้ (แผนถัดไป)
 - บันทึกวิดีโอและดูย้อนหลัง (ต้องเพิ่มดิสก์สำหรับเก็บวิดีโอก่อน)
