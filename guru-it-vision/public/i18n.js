@@ -13,7 +13,7 @@
     // ---- navigation / shell
     'ดูสด': 'Live View', 'ย้อนหลัง': 'Playback', 'ดูย้อนหลัง': 'Playback', 'เหตุการณ์': 'Events', 'อุปกรณ์': 'Devices', 'พื้นที่': 'Sites',
     'ผู้ใช้': 'Users', 'ตั้งค่า': 'Settings', 'ตามเครื่อง': 'System', 'สว่าง': 'Light', 'มืด': 'Dark',
-    'ในเครือข่าย (LAN)': 'Local network (LAN)', 'ออนไลน์': 'Online',
+    'ในเครือข่าย (LAN)': 'Local network (LAN)', 'ออนไลน์': 'Online', 'มีปัญหา': 'Problem', 'ไม่ทราบสถานะ': 'Unknown status',
     'เชื่อมต่อแบบเข้ารหัส (HTTPS)': 'Secure connection (HTTPS)',
     'ยังไม่เข้ารหัส (HTTP) — ปุ่มพูดต้องใช้ HTTPS': 'Not encrypted (HTTP) — Talk needs HTTPS',
     'เมนูพื้นที่และกล้อง': 'Sites and cameras menu', 'โหมดสี': 'Colour mode', '(กดเพื่อเปลี่ยน)': '(click to change)', 'เปลี่ยนโหมดสี': 'Change colour mode',

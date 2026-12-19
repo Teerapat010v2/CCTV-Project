@@ -26,7 +26,7 @@ async function renderDevices() {
       <div class="group-title">${esc(zone)}</div>
       <div class="list">${ds.map(d => `
         <button class="item" data-id="${d.id}">
-          <span class="dot ${dotClass(d.online, d.problem)}"></span>
+          ${statusDot(d.online, d.problem)}
           <span class="main">
             <div class="name">${esc(d.name)}</div>
             <div class="meta">${esc(brandLabel(d.brand))} · ${esc(d.host || 'URL กำหนดเอง')}${d.channels > 1 ? ` · ${d.channels} ช่อง` : ''}${d.enabled === false ? ' · ปิดใช้งาน' : ''}</div>

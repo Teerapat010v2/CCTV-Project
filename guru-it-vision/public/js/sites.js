@@ -24,7 +24,7 @@ async function renderSites() {
     <div class="section"><h3>พื้นที่ของลูกค้า</h3>
       ${remote.length ? `<div class="list">${remote.map(s => `
         <button class="item" data-id="${s.id}">
-          <span class="dot ${dotClass(s.online)}"></span>
+          ${statusDot(s.online)}
           <span class="main"><div class="name">${esc(s.name)}</div><div class="meta">${s.tunnel ? 'เชื่อมออนไลน์' : esc(s.url)} · ${s.online === false ? 'ออฟไลน์' : s.online ? 'ออนไลน์' : 'กำลังตรวจสอบ'}</div></span>
           <span class="chev">${ICON.chev}</span>
         </button>`).join('')}</div>`

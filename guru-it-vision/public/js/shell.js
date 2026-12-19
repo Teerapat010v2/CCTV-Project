@@ -91,14 +91,14 @@ function drawTree() {
   const cams = (state.treeCams || []).filter(c => !q || c.name.toLowerCase().includes(q) || String(c.site || '').toLowerCase().includes(q));
   const zones = [...new Set(cams.map(c => c.site || 'ทั่วไป'))];
   const camHtml = c => `<a class="tree-cam ${c.id === sel ? 'on' : ''}" href="#/${mode}/${encodeURIComponent(c.id)}" title="${esc(c.name)}">
-      <span class="dot ${dotClass(c.online, c.problem)}"></span><span class="n">${esc(c.name)}</span></a>`;
+      ${statusDot(c.online, c.problem)}<span class="n">${esc(c.name)}</span></a>`;
   const body = zones.map(z => `<button type="button" class="tree-zone" data-fold="z:${esc(z)}" aria-expanded="${!fold['z:' + z]}"><span class="caret">${fold['z:' + z] ? ICON.chev : ICON.down}</span>${esc(z)}</button>${fold['z:' + z] ? '' : cams.filter(c => (c.site || 'ทั่วไป') === z).map(camHtml).join('')}`).join('')
     || `<div class="tree-empty">${q ? 'ไม่พบกล้องที่ค้นหา' : 'ยังไม่มีกล้องในพื้นที่นี้'}</div>`;
   const sites = state.sites.length ? state.sites : [{ id: state.siteId, name: 'พื้นที่นี้', online: true }];
   box.innerHTML = sites.map(s => {
     const here = s.id === state.siteId;
     return `<a class="tree-site ${here ? 'on' : ''}" href="#/live/${encodeURIComponent(s.id)}" title="${esc(s.name)}">
-        <span class="caret" ${here ? `data-fold="s:${esc(s.id)}"` : ''}>${here && !fold['s:' + s.id] ? ICON.down : ICON.chev}</span>${ICON.sites}<span class="n">${esc(s.name)}</span><span class="dot ${dotClass(s.online)}"></span></a>${here && !fold['s:' + s.id] ? `<div class="tree-kids">${body}</div>` : ''}`;
+        <span class="caret" ${here ? `data-fold="s:${esc(s.id)}"` : ''}>${here && !fold['s:' + s.id] ? ICON.down : ICON.chev}</span>${ICON.sites}<span class="n">${esc(s.name)}</span>${statusDot(s.online)}</a>${here && !fold['s:' + s.id] ? `<div class="tree-kids">${body}</div>` : ''}`;
   }).join('');
   box.onclick = e => {
     const f = e.target.closest('[data-fold]');
@@ -218,7 +218,7 @@ function sitePicker() {
   if (state.sites.length < 2) return '';
   return `<div class="chips site-chips">${state.sites.map(s =>
     `<button class="pill ${s.id === state.siteId ? 'on' : ''}" data-site-id="${esc(s.id)}">
-      <span class="dot ${dotClass(s.online)}"></span>${esc(s.name)}</button>`).join('')}</div>`;
+      ${statusDot(s.online)}${esc(s.name)}</button>`).join('')}</div>`;
 }
 
 function bindSitePicker(view, onChange) {

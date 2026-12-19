@@ -21,7 +21,7 @@ async function renderLiveHome() {
   view.innerHTML = `<div class="muted" style="margin:2px 4px 12px">เลือกพื้นที่ที่ต้องการดู</div>
     <div class="site-cards">${state.sites.map(s => `
       <a class="site-card" href="#/live/${encodeURIComponent(s.id)}" data-card="${esc(s.id)}">
-        <div class="site-card-top">${ICON.sites}<span class="dot ${dotClass(s.online)}"></span></div>
+        <div class="site-card-top">${ICON.sites}${statusDot(s.online)}</div>
         <div class="name">${esc(s.name)}</div>
         <div class="meta" data-count>${s.online === false ? 'ออฟไลน์' : 'กำลังโหลด…'}</div>
       </a>`).join('')}</div>`;
@@ -99,7 +99,7 @@ function drawLive() {
     const t = document.createElement('div');
     t.className = 'tile';
     t.dataset.id = cam.id;
-    t.innerHTML = `<div class="tile-label"><span class="dot ${dotClass(cam.online, cam.problem)}"></span>${esc(cam.name)}</div><span class="tile-badge">${pickStream(cam, state.quality).q === 'main' ? 'HD' : 'SD'}</span>`;
+    t.innerHTML = `<div class="tile-label">${statusDot(cam.online, cam.problem)}${esc(cam.name)}</div><span class="tile-badge">${pickStream(cam, state.quality).q === 'main' ? 'HD' : 'SD'}</span>`;
     t.onclick = () => { location.hash = '#/view/' + encodeURIComponent(cam.id); };
     grid.append(t);
     if (cam.problem) t.insertAdjacentHTML('beforeend', problemHtml(cam.problem));
@@ -140,7 +140,7 @@ async function refreshDots() {
     }
     for (const c of cams) {
       const dot = document.querySelector(`.tile[data-id="${CSS.escape(c.id)}"] .dot`);
-      if (dot) dot.className = 'dot ' + dotClass(c.online, c.problem);
+      if (dot) { dot.className = 'dot ' + dotClass(c.online, c.problem); dot.setAttribute('aria-label', dotText(c.online, c.problem)); }
     }
   } catch { /* ignore */ }
 }
@@ -166,7 +166,7 @@ function openSingle(id) {
       <div class="single">
         <header>
           <button class="icon-btn" data-act="back" aria-label="กลับ">${ICON.back}</button>
-          <span class="dot ${dotClass(cam.online, cam.problem)}"></span>
+          ${statusDot(cam.online, cam.problem)}
           <h2>${esc(cam.name)}</h2>
           ${cams.length > 1 ? `<button class="icon-btn" data-act="prevcam" title="กล้องก่อนหน้า (←)" aria-label="กล้องก่อนหน้า">${ICON.prev}</button>
           <button class="icon-btn" data-act="nextcam" title="กล้องถัดไป (→)" aria-label="กล้องถัดไป">${ICON.chev}</button>` : ''}

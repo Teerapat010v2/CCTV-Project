@@ -109,6 +109,8 @@ function clearTimers() {
 }
 
 const dotClass = (v, problem) => (problem ? 'off' : v === true ? 'on' : v === false ? 'off' : '');
+const dotText = (v, problem) => (problem ? 'มีปัญหา' : v === true ? 'ออนไลน์' : v === false ? 'ออฟไลน์' : 'ไม่ทราบสถานะ');
+const statusDot = (v, problem) => `<span class="dot ${dotClass(v, problem)}" role="img" aria-label="${dotText(v, problem)}"></span>`;
 
 function fmtTime(iso) {
   const d = new Date(iso);
