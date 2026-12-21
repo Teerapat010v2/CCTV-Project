@@ -123,7 +123,7 @@ $timer.Interval = 600
 $timer.Add_Tick({
   if (Test-Path $logFile) {
     try {
-      $text = [IO.File]::ReadAllText($logFile, [Text.Encoding]::UTF8)
+      $text = [IO.File]::ReadAllText($logFile, [Text.Encoding]::UTF8) -replace "(?<!`r)`n", "`r`n"
       if ($text.Length -ne $log.Text.Length) { $log.Text = $text; $log.SelectionStart = $log.Text.Length; $log.ScrollToCaret() }
     } catch { }
   }
@@ -161,6 +161,7 @@ $go.Add_Click({
   $cmd = "[Console]::OutputEncoding=[Text.Encoding]::UTF8; & '$(Join-Path $here 'install.ps1')' $($argList -join ' ') -NoRegistry:`$false; exit `$LASTEXITCODE"
   $script:proc = Start-Process powershell.exe -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', $cmd) `
     -WindowStyle Hidden -PassThru -RedirectStandardOutput $logFile -RedirectStandardError (Join-Path ([IO.Path]::GetTempPath()) 'giv-setup.err')
+  $null = $script:proc.Handle # without this, ExitCode stays empty after exit and a good install is reported as failed
   $env:GIV_SETUP_ADMIN_PASS = $null
   $timer.Start()
 })

@@ -146,16 +146,20 @@ try {
     $zip = Join-Path $tmp 'go2rtc_win64.zip'
     Get-Dep 'https://github.com/AlexxIT/go2rtc/releases/latest/download/go2rtc_win64.zip' $zip
     Expand-Archive -Path $zip -DestinationPath (Join-Path $tmp 'go2rtc') -Force
-    Copy-Item (Get-ChildItem (Join-Path $tmp 'go2rtc') -Filter go2rtc.exe -Recurse | Select-Object -First 1).FullName $go2rtc -Force
+    # the zip holds one program; its name has changed between releases (go2rtc.exe, go2rtc_windows_amd64.exe)
+    $found = Get-ChildItem (Join-Path $tmp 'go2rtc') -Filter '*.exe' -Recurse | Select-Object -First 1
+    if (-not $found) { throw 'ไม่พบโปรแกรม go2rtc ในไฟล์ที่ดาวน์โหลด' }
+    Copy-Item $found.FullName $go2rtc -Force
   }
 
   # ---------------------------------------------------------- FFmpeg (recording)
-  $ffmpeg = Join-Path $bin 'ffmpeg.exe'
-  if (-not (Test-Path $ffmpeg) -or $UpdateRuntime) {
+  # (not $ffmpeg: PowerShell names are case-insensitive and that would be the -Ffmpeg parameter)
+  $ffmpegExe = Join-Path $bin 'ffmpeg.exe'
+  if (-not (Test-Path $ffmpegExe) -or $UpdateRuntime) {
     $sys = Get-Command ffmpeg.exe -ErrorAction SilentlyContinue
     if ($sys) {
-      $ffmpeg = $sys.Source
-      Say "ใช้ FFmpeg ที่มีในเครื่อง: $ffmpeg"
+      $ffmpegExe = $sys.Source
+      Say "ใช้ FFmpeg ที่มีในเครื่อง: $ffmpegExe"
     } elseif (Ask-YesNo 'ยังไม่มี FFmpeg (จำเป็นสำหรับบันทึกวิดีโอและ AI) ดาวน์โหลดตอนนี้ไหม? (ประมาณ 100 MB, ลิขสิทธิ์ GPL)' $Ffmpeg) {
       Say 'ดาวน์โหลด FFmpeg'
       $u = 'https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip'
@@ -164,10 +168,10 @@ try {
       Get-Dep $u $zip $sha
       Expand-Archive -Path $zip -DestinationPath (Join-Path $tmp 'ffmpeg') -Force
       Copy-Item (Get-ChildItem (Join-Path $tmp 'ffmpeg') -Filter ffmpeg.exe -Recurse | Select-Object -First 1).FullName (Join-Path $bin 'ffmpeg.exe') -Force
-      $ffmpeg = Join-Path $bin 'ffmpeg.exe'
+      $ffmpegExe = Join-Path $bin 'ffmpeg.exe'
     } else {
       Warn 'ข้ามการติดตั้ง FFmpeg — ดูสดได้ แต่จะยังไม่บันทึกวิดีโอ (รัน Setup อีกครั้งเพื่อติดตั้งทีหลัง)'
-      $ffmpeg = 'ffmpeg'
+      $ffmpegExe = 'ffmpeg'
     }
   }
 
@@ -305,7 +309,7 @@ $dep
   if ($goMode) {
     $vars = @{
       GIV_PORT = "$WebPort"; GIV_DATA_DIR = $DataDir; GIV_GO2RTC_URL = "http://127.0.0.1:$Go2rtcApiPort"
-      GIV_RTSP_URL = "rtsp://127.0.0.1:$RtspPort"; GIV_REC_DIR = $RecordingsDir; GIV_AI_DIR = $aiDir; GIV_FFMPEG = $ffmpeg
+      GIV_RTSP_URL = "rtsp://127.0.0.1:$RtspPort"; GIV_REC_DIR = $RecordingsDir; GIV_AI_DIR = $aiDir; GIV_FFMPEG = $ffmpegExe
       GIV_SELF_UPDATE = '1' # update key is embedded in the binary
     }
     if (Test-Path $node) { $vars.GIV_NODE = $node }
@@ -321,7 +325,7 @@ $dep
   Install-Svc $AppId 'GuruView' 'เว็บแอปดูกล้องวงจรปิด' $node "`"$(Join-Path $app 'server\app.js')`"" $app @{
     GIV_PORT = "$WebPort"; GIV_DATA_DIR = $DataDir; GIV_GO2RTC_URL = "http://127.0.0.1:$Go2rtcApiPort"
     GIV_RTSP_URL = "rtsp://127.0.0.1:$RtspPort"; GIV_REC_DIR = $RecordingsDir; GIV_AI_DIR = $aiDir
-    GIV_FFMPEG = $ffmpeg; NODE_ENV = 'production'; GIV_SELF_UPDATE = '1'; GIV_UPDATE_KEY = (Join-Path $cfg 'update-public.pem')
+    GIV_FFMPEG = $ffmpegExe; NODE_ENV = 'production'; GIV_SELF_UPDATE = '1'; GIV_UPDATE_KEY = (Join-Path $cfg 'update-public.pem')
   } "$AppId-go2rtc"
   # Software update: runs as SYSTEM (the web service cannot write its own code), applies only signed packages
   Install-Svc "$AppId-updater" 'GuruView - Updater' 'ติดตั้งอัปเดตเวอร์ชันที่ดาวน์โหลดและตรวจลายเซ็นแล้ว' $node "`"$(Join-Path $app 'server\apply-update.js')`" --watch" $InstallDir @{
@@ -378,7 +382,7 @@ $dep
   Say 'เริ่มระบบ'
   Start-Service -Name "$AppId-go2rtc"
   Start-Service -Name $AppId
-  Start-Service -Name "$AppId-updater"
+  if (-not $goMode) { Start-Service -Name "$AppId-updater" } # the Go build updates itself: no separate service
   Set-Content -Path (Join-Path $InstallDir '.installed') -Value (Get-Date -Format s)
 
   # ---------------------------------------------------------- shortcuts + Add/Remove Programs
@@ -408,7 +412,7 @@ $dep
   Write-Host "  พอร์ตที่ใช้: $WebPort/tcp (เว็บ), $WebRtcPort/tcp+udp (ภาพสด WebRTC)"
   Write-Host "  ข้อมูล/ภาพบันทึก: $DataDir  |  โปรแกรม: $InstallDir"
   Write-Host "  ใช้จากข้างนอก (HTTPS): $(Join-Path $scripts 'enable-https.ps1') -Domain ชื่อโดเมน   หรือ -Lan สำหรับในวง LAN"
-  if ($ffmpeg -eq 'ffmpeg') { Write-Host '  หมายเหตุ: ยังไม่มี FFmpeg จึงยังไม่บันทึกวิดีโอ' }
+  if ($ffmpegExe -eq 'ffmpeg') { Write-Host '  หมายเหตุ: ยังไม่มี FFmpeg จึงยังไม่บันทึกวิดีโอ' }
 } catch {
   Write-Host "ERROR: $($_.Exception.Message)" -ForegroundColor Red
   exit 1

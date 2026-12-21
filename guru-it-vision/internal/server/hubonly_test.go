@@ -208,3 +208,29 @@ func TestHubRolesOnCustomerSite(t *testing.T) {
 		t.Errorf("staff video socket on a customer site = %d, want 403", w.Code)
 	}
 }
+
+// Joining a hub points the update button at that hub, unless the admin already chose a source.
+func TestPairHubSetsUpdateSource(t *testing.T) {
+	hubSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = io.WriteString(w, `{"name":"Central"}`)
+	}))
+	defer hubSrv.Close()
+	prev := store.Settings()["hub"]
+	t.Cleanup(func() { store.SetSettings(store.Obj{"updateUrl": "", "hub": prev}) })
+	t.Setenv("GIV_UPDATE_URL", "")
+
+	store.SetSettings(store.Obj{"updateUrl": ""})
+	if _, _, _, err := PairHub(context.Background(), hubSrv.URL, "ABCD-1234"); err != nil {
+		t.Fatal(err)
+	}
+	if got := store.Str(store.Settings(), "updateUrl"); got != hubSrv.URL+"/updates" {
+		t.Errorf("updateUrl = %q, want the hub's /updates", got)
+	}
+	store.SetSettings(store.Obj{"updateUrl": "https://own.example/updates"})
+	if _, _, _, err := PairHub(context.Background(), hubSrv.URL, "ABCD-1234"); err != nil {
+		t.Fatal(err)
+	}
+	if got := store.Str(store.Settings(), "updateUrl"); got != "https://own.example/updates" {
+		t.Errorf("an admin's own update source was overwritten: %q", got)
+	}
+}

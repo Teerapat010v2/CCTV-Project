@@ -8,6 +8,7 @@
 package main
 
 import (
+	"crypto/ed25519"
 	"fmt"
 	"os"
 
@@ -31,6 +32,11 @@ func main() {
 	priv, err := hub.ParsePrivateKeyPEM(pem)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "bad signing key:", err)
+		os.Exit(1)
+	}
+	// a package signed with another key is refused by every installed copy: stop instead of shipping it
+	if pub, ok := priv.Public().(ed25519.PublicKey); !ok || !pub.Equal(hub.PublicKey) {
+		fmt.Fprintln(os.Stderr, "this key does not match the public key built into giv: installed copies would refuse the update")
 		os.Exit(1)
 	}
 	built := 0

@@ -19,6 +19,7 @@ import (
 	"syscall"
 
 	"giv/internal/auth"
+	"giv/internal/hub"
 	"giv/internal/server"
 	"giv/internal/store"
 	"giv/public"
@@ -29,6 +30,7 @@ func main() {
 	if len(os.Args) > 1 {
 		os.Exit(cli(os.Args[1:]))
 	}
+	hub.CleanupOld() // the previous binary a Windows self-update moved aside
 	srv := server.New(server.ConfigFromEnv(public.FS))
 	done := make(chan struct{})
 	go func() {
