@@ -396,6 +396,17 @@ func TestActNoPTZNoImaging(t *testing.T) {
 	}
 }
 
+// A camera with ONVIF switched off answers 404: the error must say how to turn it on.
+func TestOnvifOffGivesHowToEnable(t *testing.T) {
+	srv := httptest.NewServer(http.NotFoundHandler())
+	defer srv.Close()
+	_, p := srvPort2(srv)
+	_, err := GetAll(context.Background(), store.Obj{"brand": "onvif", "host": "127.0.0.1", "port": float64(p), "user": "u", "pass": "p"})
+	if err == nil || !strings.Contains(err.Error(), "เปิดใช้งาน ONVIF") || !strings.Contains(err.Error(), "404") {
+		t.Fatal(err)
+	}
+}
+
 func TestUnreachableCamera(t *testing.T) {
 	_, err := GetAll(context.Background(), store.Obj{"brand": "onvif", "host": "127.0.0.1", "port": 1.0, "user": "u", "pass": "p"})
 	if err == nil || err.Error() != "ติดต่อกล้องไม่ได้" {

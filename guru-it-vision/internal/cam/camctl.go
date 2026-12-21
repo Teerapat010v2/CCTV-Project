@@ -77,6 +77,9 @@ func rpc(ctx context.Context, d store.Obj, w where, inner string, anon bool) (st
 	if r.Status == 0 {
 		return "", camErr("ติดต่อกล้องไม่ได้")
 	}
+	if r.Status == 404 {
+		return "", camErr("กล้องไม่ตอบทางตำแหน่ง ONVIF (HTTP 404) — ส่วนใหญ่เพราะยังไม่ได้เปิด ONVIF ที่กล้อง เปิดหน้าเว็บของกล้อง แล้วเปิดใช้งาน ONVIF และสร้างผู้ใช้ ONVIF (Hikvision: Configuration > Network > Advanced Settings > Integration Protocol ชื่อเมนูต่างกันตามรุ่น) จากนั้นลองใหม่")
+	}
 	if r.Status != 200 || faultRE.MatchString(r.Body) {
 		t := faultText(r.Body)
 		if t == "" {
