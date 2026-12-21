@@ -1,4 +1,4 @@
-/* Guru IT Vision — formal, quiet interface.
+/* GuruView — formal, quiet interface.
    Layers: app bar > rail > folder pane > command bar > content > status bar.
    One accent colour, hairline borders, no shadows except dialogs. Status is shown as small dots. */
 :root {
@@ -43,7 +43,7 @@
   --muted: #98a6b3;
   --hover: rgba(255, 255, 255, .07);
   --select: rgba(90, 160, 230, .18);
-  --accent-soft: #5b9cf5;
+  --accent-soft: #68a4f8;
   color-scheme: dark;
 }
 @media (prefers-color-scheme: dark) {
@@ -61,7 +61,7 @@
     --muted: #98a6b3;
     --hover: rgba(255, 255, 255, .07);
     --select: rgba(90, 160, 230, .18);
-    --accent-soft: #5b9cf5;
+    --accent-soft: #68a4f8;
     color-scheme: dark;
   }
 }
@@ -81,6 +81,7 @@ svg { width: 22px; height: 22px; flex: none; }
 .input:focus-visible { outline: 0; }
 @media (pointer: coarse) { /* fingers: controls that were 26-36px high become 44px */
   .pill, .seg button, .userchip, .tree-site, .input { min-height: 44px; }
+  .pill, .seg button { min-width: 44px; }
   .icon-btn, .userchip { min-width: 44px; min-height: 44px; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }
@@ -91,7 +92,7 @@ svg { width: 22px; height: 22px; flex: none; }
   display: flex; flex-direction: column; justify-content: center; gap: 14px; padding: 48px 56px;
   background: var(--appbar-bg); color: #fff;
 }
-.login-hero img { width: 44px; height: 44px; }
+.login-hero img { width: 72px; height: 72px; }
 .login-hero h1 { font-size: 28px; font-weight: 600; margin: 0; letter-spacing: -.2px; }
 .login-hero p { margin: 0; font-size: 16px; color: rgba(255, 255, 255, .78); max-width: 400px; }
 .login-hero ul { margin: 12px 0 0; padding: 14px 0 0; list-style: none; display: grid; gap: 8px; border-top: 1px solid rgba(255, 255, 255, .18); color: rgba(255, 255, 255, .78); max-width: 400px; }
@@ -159,7 +160,7 @@ svg { width: 22px; height: 22px; flex: none; }
   grid-area: appbar; display: flex; align-items: center; gap: 10px; padding: 0 12px;
   background: var(--appbar-bg); color: var(--appbar-text);
 }
-.appbar .logo { width: 24px; height: 24px; }
+.appbar .logo { width: 28px; height: 28px; }
 .appbar .brand { font-weight: 600; font-size: 15px; }
 .appbar .spacer, .statusbar .spacer { flex: 1; }
 .appbar .icon-btn { color: #fff; }
@@ -360,6 +361,16 @@ video-stream .info, video-stream > div:not(:first-child) { display: none !import
 .single .singlebar .spacer { flex: 1; }
 .single .singlebar > * { flex: none; }
 .icon-btn.on { background: var(--accent); color: var(--accent-text); }
+/* screen lock: only the live picture and the unlock button stay; see js/lock.js */
+body.locked .nav, body.locked .pane, body.locked .scrim, body.locked .menu-btn,
+body.locked [data-act="theme"], body.locked .userchip, body.locked #top-actions { display: none !important; }
+body.locked .shell { grid-template-columns: minmax(0, 1fr); grid-template-rows: var(--appbar-h) minmax(0, 1fr) var(--status-h); grid-template-areas: "appbar" "main" "status"; }
+@media (max-width: 760px) { body.locked .shell { grid-template-rows: var(--appbar-h) minmax(0, 1fr); grid-template-areas: "appbar" "main"; } }
+.lock-text { display: none; }
+body.locked .lock-btn { display: inline-flex; align-items: center; width: auto; padding: 0 12px; gap: 6px; background: var(--hover); }
+body.locked .view .empty-state .btn { display: none; }
+body.locked .lock-text { display: inline; font-size: 13px; }
+
 /* wall mode: the whole page is full screen, only the picture stays */
 body.wall .appbar, body.wall .nav, body.wall .pane, body.wall .statusbar, body.wall .cmdbar, body.wall .scrim { display: none; }
 body.wall .shell { grid-template-columns: 1fr; grid-template-rows: minmax(0, 1fr); grid-template-areas: "main"; }
@@ -422,9 +433,9 @@ button.item:hover, a.item:hover, label.item:hover { background: var(--surface-2)
 .sheet form[data-cidr] { grid-template-columns: minmax(0, 1fr) auto; }
 .sheet .actions { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; background: var(--bg); padding: 12px 0 0; }
 .sheet .actions .left { margin-right: auto; }
-.note { font-size: 13px; padding: 10px 12px; border-radius: var(--r); background: var(--surface-2); border-left: 3px solid var(--line); }
-.note.ok { color: var(--ok); border-left-color: var(--ok); }
-.note.bad { color: var(--bad); border-left-color: var(--bad); }
+.note { font-size: 13px; padding: 10px 12px; border-radius: var(--r); background: var(--surface-2); border: 1px solid var(--line); }
+.note.ok { color: var(--ok); border-color: var(--ok); }
+.note.bad { color: var(--bad); border-color: var(--bad); }
 @media (max-width: 760px) {
   .overlay { place-items: end stretch; padding: 0; }
   .sheet { max-width: none; border-radius: 12px 12px 0 0; max-height: 94vh; padding: 0 16px calc(18px + env(safe-area-inset-bottom)); }

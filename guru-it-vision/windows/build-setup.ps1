@@ -1,6 +1,6 @@
 ﻿#Requires -Version 5.1
 <#
- สร้างไฟล์ติดตั้งเดียว dist\GuruITVision-Setup.exe (ใช้ IExpress ที่มากับ Windows ไม่ต้องลงโปรแกรมเพิ่ม)
+ สร้างไฟล์ติดตั้งเดียว dist\GuruView-Setup.exe (ใช้ IExpress ที่มากับ Windows ไม่ต้องลงโปรแกรมเพิ่ม)
  ตัว .exe ที่ได้ดับเบิลคลิกแล้วขึ้นหน้าต่างติดตั้งได้เลย (ต้องต่ออินเทอร์เน็ตตอนติดตั้งเพื่อดาวน์โหลด Node, go2rtc, FFmpeg)
    powershell -ExecutionPolicy Bypass -File windows\build-setup.ps1
  ถ้าอยากให้ติดตั้งได้โดยไม่ต้องมีเน็ต: วางไฟล์ที่ดาวน์โหลดไว้ในโฟลเดอร์ windows\deps ก่อนสร้าง (ชื่อไฟล์เหมือนต้นทาง)
@@ -13,7 +13,7 @@ $pkg = Join-Path $env:TEMP 'giv-iexpress' # IExpress fails on paths with spaces,
 Remove-Item $dist, $pkg -Recurse -Force -ErrorAction SilentlyContinue
 New-Item -ItemType Directory -Force -Path $stage, $pkg | Out-Null
 
-foreach ($f in 'Setup.bat', 'Setup.ps1', 'install.ps1', 'uninstall.ps1', 'enable-https.ps1', 'make-shortcut.ps1') { Copy-Item (Join-Path $PSScriptRoot $f) $stage }
+foreach ($f in 'Setup.bat', 'Setup.ps1', 'install.ps1', 'uninstall.ps1', 'enable-https.ps1', 'make-shortcut.ps1', 'guruview.ico') { Copy-Item (Join-Path $PSScriptRoot $f) $stage }
 foreach ($f in 'LICENSE', 'THIRD_PARTY_NOTICES.md') { Copy-Item (Join-Path $root $f) $stage }
 $goExe = Join-Path $root 'giv-windows-amd64.exe' # from: bash tools/build-go.sh
 if (Test-Path $goExe) {
@@ -36,7 +36,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -Command "Expand-Archive -LiteralP
 call "%DEST%\Setup.bat"
 '@ | Set-Content (Join-Path $pkg 'bootstrap.cmd') -Encoding ASCII
 
-$exe = Join-Path $pkg 'GuruITVision-Setup.exe'
+$exe = Join-Path $pkg 'GuruView-Setup.exe'
 $sed = Join-Path $pkg 'setup.sed'
 @"
 [Version]
@@ -55,7 +55,7 @@ InstallPrompt=
 DisplayLicense=
 FinishMessage=
 TargetName=$exe
-FriendlyName=Guru IT Vision Setup
+FriendlyName=GuruView Setup
 AppLaunched=cmd /c bootstrap.cmd
 PostInstallCmd=<None>
 AdminQuietInstCmd=
@@ -73,7 +73,7 @@ FILE1="payload.zip"
 & iexpress.exe /N /Q $sed | Out-Null
 for ($i = 0; $i -lt 60 -and -not (Test-Path $exe); $i++) { Start-Sleep -Seconds 1 }
 if (-not (Test-Path $exe)) { throw 'สร้างไฟล์ติดตั้งไม่สำเร็จ' }
-Move-Item $exe (Join-Path $dist 'GuruITVision-Setup.exe') -Force
+Move-Item $exe (Join-Path $dist 'GuruView-Setup.exe') -Force
 Remove-Item $stage, $pkg -Recurse -Force
-$exe = Join-Path $dist 'GuruITVision-Setup.exe'
+$exe = Join-Path $dist 'GuruView-Setup.exe'
 Write-Host ('สร้างแล้ว: {0} ({1:N1} MB)' -f $exe, ((Get-Item $exe).Length / 1MB))

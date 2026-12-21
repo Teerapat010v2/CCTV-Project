@@ -190,7 +190,7 @@ func (s *Server) manifest(w http.ResponseWriter) {
 	send(w, 200, store.Obj{
 		"name": name, "short_name": name, "start_url": "/", "display": "standalone",
 		"background_color": "#0b0d10", "theme_color": "#0b0d10",
-		"icons": []store.Obj{{"src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any"}},
+		"icons": []store.Obj{{"src": "/icon.png", "sizes": "512x512", "type": "image/png", "purpose": "any"}},
 	}, "Content-Type", "application/manifest+json; charset=utf-8")
 }
 

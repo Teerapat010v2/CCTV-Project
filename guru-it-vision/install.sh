@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Guru IT Vision - native installer for Ubuntu/Debian (no Docker, no apt packages).
+# GuruView - native installer for Ubuntu/Debian (no Docker, no apt packages).
 # Everything goes into one folder ($INSTALL_DIR) plus two systemd units.
 # Re-run the same script to upgrade: your data (users, devices) is kept.
 #
@@ -239,7 +239,7 @@ chmod 600 "$G2C"
 say "สร้าง systemd services"
 cat > "/etc/systemd/system/$APP_ID-go2rtc.service" <<EOF
 [Unit]
-Description=Guru IT Vision - stream engine (go2rtc)
+Description=GuruView - stream engine (go2rtc)
 After=network-online.target
 Wants=network-online.target
 
@@ -263,7 +263,7 @@ EOF
 
 cat > "/etc/systemd/system/$APP_ID.service" <<EOF
 [Unit]
-Description=Guru IT Vision - web app
+Description=GuruView - web app
 After=network-online.target $APP_ID-go2rtc.service
 Wants=network-online.target $APP_ID-go2rtc.service
 
@@ -293,7 +293,7 @@ if [[ $GO_MODE -eq 0 ]]; then
 # (started by the path unit below) checks the signature again and swaps the files.
 cat > "/etc/systemd/system/$APP_ID-update.service" <<UNIT
 [Unit]
-Description=Guru IT Vision - apply a downloaded update
+Description=GuruView - apply a downloaded update
 
 [Service]
 Type=oneshot
@@ -302,7 +302,7 @@ ExecStart=$NODE $INSTALL_DIR/app/server/apply-update.js
 UNIT
 cat > "/etc/systemd/system/$APP_ID-update.path" <<UNIT
 [Unit]
-Description=Guru IT Vision - watch for a downloaded update
+Description=GuruView - watch for a downloaded update
 
 [Path]
 PathExists=$INSTALL_DIR/data/update/pending.json

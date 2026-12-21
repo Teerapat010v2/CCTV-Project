@@ -19,6 +19,7 @@ async function renderMe() {
       <div class="seg">${[['auto', 'อัตโนมัติ'], ['light', 'กลางวัน'], ['dark', 'กลางคืน']].map(([k, v]) =>
         `<button data-theme="${k}" class="${theme === k ? 'on' : ''}">${v}</button>`).join('')}</div>
     </div>
+    <div class="section"><h2>ล็อกหน้าจอ (เครื่องนี้)</h2><div class="card" data-lock></div></div>
     ${isAdmin ? `<div class="section"><h2>ความปลอดภัย</h2>
       <div class="list"><a class="item" href="#/storage" style="color:inherit;text-decoration:none">
         <span class="main"><div class="name">ฮาร์ดดิสก์และการบันทึก</div><div class="meta">ความจุ, เก็บได้กี่วัน, สถานะการบันทึกของแต่ละกล้อง</div></span>
@@ -66,6 +67,7 @@ async function renderMe() {
     renderLogin();
   };
   bindLang(view);
+  drawLockCard($('[data-lock]', view));
   view.querySelectorAll('[data-theme]').forEach(b => b.onclick = () => {
     localStorage.giv_theme = b.dataset.theme; applyTheme(); renderMe();
   });
@@ -129,7 +131,15 @@ async function drawHub(box) {
     box.innerHTML = `<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between">
       <div><div><b>${esc(st.name || 'เชื่อมต่อแล้ว')}</b></div><div class="muted">${esc(st.hub)}</div>
         <div class="${st.connected ? 'muted' : ''}" ${st.connected ? '' : 'style="color:var(--bad,#d13438)"'}>${st.connected ? '<span class="dot on"></span> เชื่อมต่ออยู่ ผู้ให้บริการดูแลและคุณดูกล้องออนไลน์ได้' : esc(st.error || 'กำลังเชื่อมต่อ…')}</div></div>
-      <button class="pill" data-hub-off>ยกเลิกการเชื่อมต่อ</button></div>`;
+      <button class="pill" data-hub-off>ยกเลิกการเชื่อมต่อ</button></div>
+      <label class="check" style="display:flex;gap:10px;align-items:flex-start;margin-top:14px"><input type="checkbox" data-hub-view ${st.view ? 'checked' : ''}>
+        <span><b>ให้ผู้ใช้ของคุณดูภาพผ่านเซิร์ฟเวอร์กลางได้</b>
+          <span class="muted" style="display:block;font-size:13px">เปิดแล้ว คนที่คุณให้สิทธิ์ลงชื่อเข้าใช้ที่เซิร์ฟเวอร์กลางจะดูภาพสดและย้อนหลังจากข้างนอกได้ ปิดไว้ผู้ให้บริการเห็นแค่สถานะว่ากล้องออนไลน์หรือไม่ ภาพผ่านเซิร์ฟเวอร์กลาง ผู้ให้บริการจึงเข้าถึงได้ในทางเทคนิค ควรเปิดเมื่อไว้ใจผู้ให้บริการ</span></span></label>`;
+    const vb = $('[data-hub-view]', box);
+    vb.onchange = async () => {
+      try { await api('/api/connect/view', { method: 'PUT', body: { allow: vb.checked } }); toast(vb.checked ? 'เปิดให้ดูภาพผ่านเซิร์ฟเวอร์กลางแล้ว' : 'ปิดการดูภาพผ่านเซิร์ฟเวอร์กลางแล้ว'); }
+      catch (err) { vb.checked = !vb.checked; toast(err.message); }
+    };
     $('[data-hub-off]', box).onclick = async () => {
       if (!confirm('ยกเลิกการเชื่อมต่อกับเซิร์ฟเวอร์กลาง? จะดูกล้องออนไลน์ผ่านบริการไม่ได้จนกว่าจะเชื่อมใหม่')) return;
       try { await api('/api/connect', { method: 'DELETE' }); drawHub(box); } catch (err) { toast(err.message); }

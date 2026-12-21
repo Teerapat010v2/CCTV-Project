@@ -1,4 +1,4 @@
-// giv is the Guru IT Vision server and admin CLI in one binary.
+// giv is the GuruView server and admin CLI in one binary.
 //
 //	giv                                   run the server
 //	printf '%s' "$PASS" | giv set-user <username> [admin|viewer]
@@ -116,7 +116,7 @@ func cli(args []string) int {
 		fmt.Println(server.Version)
 		return 0
 	case "hub-token":
-		// Key that lets a central Guru IT Vision hub show this server's cameras. `hub-token new` replaces it.
+		// Key that lets a central GuruView hub show this server's cameras. `hub-token new` replaces it.
 		t := store.HubToken()
 		if t == "" || (len(args) > 1 && args[1] == "new") {
 			t = store.NewHubToken()

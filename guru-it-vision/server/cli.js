@@ -34,7 +34,7 @@ async function main() {
     return;
   }
   if (cmd === 'hub-token') {
-    // Key that lets a central Guru IT Vision hub show this server's cameras. `hub-token new` replaces it.
+    // Key that lets a central GuruView hub show this server's cameras. `hub-token new` replaces it.
     const token = name === 'new' ? store.newHubToken() : (store.hubToken() || store.newHubToken());
     console.log(token);
     return;

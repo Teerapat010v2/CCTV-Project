@@ -1,7 +1,7 @@
 {
   "name": "guru-it-vision",
   "version": "0.1.0",
-  "description": "Guru IT Vision - self-hosted web CCTV viewer for IP cameras and NVRs of any brand (RTSP/ONVIF).",
+  "description": "GuruView - self-hosted web CCTV viewer for IP cameras and NVRs of any brand (RTSP/ONVIF).",
   "private": true,
   "license": "SEE LICENSE IN LICENSE",
   "main": "server/app.js",

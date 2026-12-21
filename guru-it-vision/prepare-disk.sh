@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Guru IT Vision - set up a NEW, EMPTY disk for recordings (like installing an HDD in an NVR).
+# GuruView - set up a NEW, EMPTY disk for recordings (like installing an HDD in an NVR).
 # It formats the disk (ext4) and mounts it permanently at /opt/guru-it-vision/recordings.
 #
 #   sudo bash prepare-disk.sh            # picks the only empty disk, or asks which one
@@ -18,7 +18,7 @@ say()  { printf '\033[1;34m==>\033[0m %s\n' "$*"; }
 die()  { printf '\033[1;31mERROR:\033[0m %s\n' "$*" >&2; exit 1; }
 
 [[ $EUID -eq 0 ]] || die "ต้องรันด้วย sudo"
-[[ -d "$INSTALL_DIR" ]] || die "ยังไม่ได้ติดตั้ง Guru IT Vision"
+[[ -d "$INSTALL_DIR" ]] || die "ยังไม่ได้ติดตั้ง GuruView"
 for c in lsblk blkid mkfs.ext4 mountpoint; do command -v "$c" >/dev/null || die "ไม่พบคำสั่ง $c"; done
 
 if mountpoint -q "$REC_DIR"; then
@@ -75,7 +75,7 @@ UUID="$(blkid -s UUID -o value "$DEV")"
 say "ตั้งให้ต่อดิสก์อัตโนมัติทุกครั้งที่เปิดเครื่อง"
 cp /etc/fstab "/etc/fstab.bak-giv-$(date +%Y%m%d-%H%M%S)"
 grep -q "$REC_DIR" /etc/fstab && die "/etc/fstab มีรายการของ $REC_DIR อยู่แล้ว ตรวจสอบเองก่อน"
-echo "UUID=$UUID $REC_DIR ext4 defaults,noatime,nofail 0 2  # Guru IT Vision recordings" >> /etc/fstab
+echo "UUID=$UUID $REC_DIR ext4 defaults,noatime,nofail 0 2  # GuruView recordings" >> /etc/fstab
 systemctl daemon-reload
 mount "$REC_DIR"
 chown "$APP_USER":"$APP_USER" "$REC_DIR"

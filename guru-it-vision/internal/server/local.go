@@ -87,7 +87,7 @@ func jsNumber(v any) float64 {
 func (s *Server) localAPI(w http.ResponseWriter, r *http.Request, p string, q url.Values, me *Principal, who store.Obj) (bool, error) {
 	m := r.Method
 	if me.Hub && !hubMay(m, p) {
-		return true, fail(403, "เซิร์ฟเวอร์กลางดูได้เฉพาะสถานะของกล้องและดิสก์")
+		return true, fail(403, "เจ้าของเครื่องนี้ยังไม่เปิดให้ดูภาพผ่านเซิร์ฟเวอร์กลาง (ตั้งค่า > เชื่อมต่อบริการ)")
 	}
 	scoped := p == "/api/cameras" || p == "/api/stream.m3u8" || strings.HasPrefix(p, "/api/hls/") || p == "/api/brands" ||
 		strings.HasPrefix(p, "/api/devices") || strings.HasPrefix(p, "/api/recordings") || p == "/api/storage" ||
@@ -104,7 +104,7 @@ func (s *Server) localAPI(w http.ResponseWriter, r *http.Request, p string, q ur
 	switch {
 	case p == "/api/cameras" && m == "GET":
 		list := s.cameraList()
-		if me.Hub {
+		if me.Hub && !hubView() {
 			list = hubCameraView(list)
 		}
 		send(w, 200, list)

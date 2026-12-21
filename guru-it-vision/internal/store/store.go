@@ -30,7 +30,7 @@ var DataDir = func() string {
 }()
 
 var DefaultSettings = Obj{
-	"appName":       envOr("GIV_APP_NAME", "Guru IT Vision"),
+	"appName":       envOr("GIV_APP_NAME", "GuruView"),
 	"siteName":      "เซิร์ฟเวอร์นี้",
 	"retentionDays": float64(30),
 	"reserveGB":     float64(10),
@@ -165,6 +165,9 @@ func Settings() Obj {
 	saved, _ := load("settings.json", Obj{}).(Obj)
 	for k, v := range saved {
 		out[k] = v
+	}
+	if out["appName"] == "Guru IT Vision" { // the old default name, saved by the settings form: show the new one
+		out["appName"] = DefaultSettings["appName"]
 	}
 	return out
 }

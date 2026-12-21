@@ -1,4 +1,4 @@
-# Guru IT Vision
+# GuruView — Smart CCTV Monitoring
 
 ระบบดูกล้องวงจรปิดผ่านเว็บ ติดตั้งบนเซิร์ฟเวอร์ของเราเอง รองรับกล้อง IP และเครื่องบันทึก (NVR/DVR) ได้หลายยี่ห้อผ่าน RTSP/ONVIF
 ใช้ได้ทั้งบนคอม, Android และ iPhone (กด "เพิ่มไปยังหน้าจอหลัก" แล้วใช้งานเหมือนแอปได้)
@@ -74,12 +74,12 @@ sudo bash /opt/guru-it-vision/uninstall.sh
 - การดูย้อนหลังและการดาวน์โหลดคลิปทุกครั้งจะถูกบันทึกในประวัติการใช้งาน
 
 ## ติดตั้งบน Windows 10 / 11 / Windows Server 2016 ขึ้นไป
-- สร้างไฟล์ติดตั้งเดียว: `powershell -ExecutionPolicy Bypass -File windows\build-setup.ps1` ได้ `dist\GuruITVision-Setup.exe` ดับเบิลคลิกแล้วขึ้นหน้าต่างติดตั้ง (หรือรัน `windows\Setup.bat` จากโฟลเดอร์โปรแกรมโดยตรง)
+- สร้างไฟล์ติดตั้งเดียว: `powershell -ExecutionPolicy Bypass -File windows\build-setup.ps1` ได้ `dist\GuruView-Setup.exe` ดับเบิลคลิกแล้วขึ้นหน้าต่างติดตั้ง (หรือรัน `windows\Setup.bat` จากโฟลเดอร์โปรแกรมโดยตรง)
 - ติดตั้งเป็น Windows Service (เริ่มเองเมื่อเปิดเครื่อง รีสตาร์ตเองถ้าล้ม) ข้อมูลอยู่ใน `C:\ProgramData\GuruITVision` เลือกโฟลเดอร์/ดิสก์เก็บภาพบันทึกได้ในหน้าต่างติดตั้ง
 - ต้องต่ออินเทอร์เน็ตตอนติดตั้ง (ดาวน์โหลด Node.js, go2rtc, FFmpeg, AI) หรือวางไฟล์ไว้ใน `windows\deps` ก่อนสร้างเพื่อติดตั้งแบบออฟไลน์
 - ใช้ใน LAN: เปิดไฟร์วอลล์ให้ (เฉพาะเครือข่าย Private/Domain) แล้วเข้า `http://IP-เครื่อง:18080`
 - ใช้ออนไลน์: `windows\enable-https.ps1 -Domain ชื่อโดเมน` (ต้องชี้ DNS และ forward พอร์ต 80/443) หรือ `-Lan` สำหรับ HTTPS ในวง LAN ที่พอร์ต 18443 (ให้ปุ่มพูดใช้ไมค์ได้) ปิดด้วย `-Remove`
-- ถอนการติดตั้ง: Settings > Apps > Guru IT Vision (ภาพบันทึกจะไม่ถูกลบถ้าไม่ยืนยัน)
+- ถอนการติดตั้ง: Settings > Apps > GuruView (ภาพบันทึกจะไม่ถูกลบถ้าไม่ยืนยัน)
 
 ## ภาษา / Language
 - หน้าเว็บมี 2 ภาษา: ไทย และ English สลับได้ที่หน้าเข้าสู่ระบบหรือ ตั้งค่า (Settings) ค่าเริ่มต้นตามภาษาของเบราว์เซอร์

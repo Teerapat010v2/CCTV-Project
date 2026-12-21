@@ -28,7 +28,19 @@ func (s *Server) hubAdminAPI(w http.ResponseWriter, r *http.Request, p, m string
 			out["hub"], out["name"] = store.Str(h, "url"), store.Str(h, "name")
 		}
 		addTunnelStatus(out)
+		out["view"] = hubView()
 		send(w, 200, out)
+		return true, nil
+
+	case p == "/api/connect/view" && m == "PUT": // the customer decides whether its own people may watch through the hub
+		b, err := readJSON(r)
+		if err != nil {
+			return true, err
+		}
+		on := b["allow"] == true
+		store.SetSettings(store.Obj{"hubView": on})
+		s.audit("settings", who, store.Obj{"action": map[bool]string{true: "hub-view-on", false: "hub-view-off"}[on]})
+		send(w, 200, store.Obj{"view": on})
 		return true, nil
 
 	case p == "/api/connect" && m == "POST":

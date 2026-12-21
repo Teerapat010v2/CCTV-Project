@@ -10,13 +10,13 @@ function bindLang(root) {
 
 async function renderLogin() {
   clearTimers();
-  let appName = 'Guru IT Vision';
+  let appName = 'GuruView';
   try { appName = (await fetch('/api/public').then(r => r.json())).appName; } catch { /* offline */ }
   document.title = appName;
   $('#root').innerHTML = `
     <div class="login">
       <aside class="login-hero">
-        <img src="/icon.svg" alt="">
+        <img src="/icon.png" alt="">
         <h1>${esc(appName)}</h1>
         <p>ดูกล้องวงจรปิดทุกยี่ห้อจากที่เดียว ทั้งในเครือข่ายภายในและออนไลน์</p>
         <ul><li>ดูสด ย้อนหลัง และบันทึกอัตโนมัติ</li><li>AI ตรวจจับคน รถ สัตว์</li><li>หลายพื้นที่ หลายเซิร์ฟเวอร์ กำหนดสิทธิ์ได้</li></ul>

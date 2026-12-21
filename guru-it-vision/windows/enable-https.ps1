@@ -1,6 +1,6 @@
 ﻿#Requires -Version 5.1
 <#
- Guru IT Vision - เปิด HTTPS ด้วย Caddy (ฟรี โอเพนซอร์ส) บน Windows
+ GuruView - เปิด HTTPS ด้วย Caddy (ฟรี โอเพนซอร์ส) บน Windows
    -Lan                 ใช้ในวง LAN:  https://<IP เครื่อง>:18443  (ต้องใช้เมื่ออยากให้ปุ่ม "พูด" ใช้ไมค์ได้)
    -Domain vision.example.com   ใช้จากอินเทอร์เน็ต (ใบรับรอง Let's Encrypt อัตโนมัติ ต้องชี้ DNS และ forward พอร์ต 80/443)
    -Remove              ปิด HTTPS ทั้งหมด
@@ -15,7 +15,7 @@ function Die($m) { Write-Host "ERROR: $m" -ForegroundColor Red; exit 1 }
 $id = [Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()
 if (-not $id.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) { Die 'ต้องรันด้วยสิทธิ์ผู้ดูแลระบบ (Run as administrator)' }
 $conf = Join-Path $env:ProgramData 'GuruITVision\config\install.json'
-if (-not (Test-Path $conf)) { Die 'ยังไม่ได้ติดตั้ง Guru IT Vision (รัน Setup ก่อน)' }
+if (-not (Test-Path $conf)) { Die 'ยังไม่ได้ติดตั้ง GuruView (รัน Setup ก่อน)' }
 $c = Get-Content $conf -Raw | ConvertFrom-Json
 $bin = Join-Path $c.installDir 'bin'
 $sites = Join-Path $c.dataDir 'caddy-sites'
@@ -26,7 +26,7 @@ function Remove-Https([switch]$All) {
   if ($All) {
     if (Get-Service $svc -ErrorAction SilentlyContinue) { Stop-Service $svc -Force -ErrorAction SilentlyContinue; & (Join-Path $bin "$svc.exe") uninstall | Out-Null }
     Remove-Item $sites, (Join-Path $c.dataDir 'lan-ca.crt'), (Join-Path $bin 'caddy.exe'), (Join-Path $c.dataDir 'Caddyfile') -Recurse -Force -ErrorAction SilentlyContinue
-    Get-NetFirewallRule -DisplayName 'Guru IT Vision HTTPS*' -ErrorAction SilentlyContinue | Remove-NetFirewallRule
+    Get-NetFirewallRule -DisplayName 'Guru IT Vision HTTPS*', 'GuruView HTTPS*' -ErrorAction SilentlyContinue | Remove-NetFirewallRule
   }
 }
 if ($Remove) { Remove-Https -All; Say 'ปิด HTTPS ทั้งหมดแล้ว (ใช้ http ใน LAN เหมือนเดิม)'; exit 0 }
@@ -76,8 +76,8 @@ $esc = { param($s) [Security.SecurityElement]::Escape($s) }
 @"
 <service>
   <id>$svc</id>
-  <name>Guru IT Vision - HTTPS (Caddy)</name>
-  <description>HTTPS สำหรับ Guru IT Vision</description>
+  <name>GuruView - HTTPS (Caddy)</name>
+  <description>HTTPS สำหรับ GuruView</description>
   <executable>$(& $esc $caddy)</executable>
   <arguments>run --config "$(& $esc $caddyfile)" --adapter caddyfile</arguments>
   <env name="XDG_DATA_HOME" value="$(& $esc $caddyData)"/>
@@ -95,9 +95,9 @@ $esc = { param($s) [Security.SecurityElement]::Escape($s) }
 Start-Service $svc
 
 $ports = @(); if ($Lan) { $ports += $LanPort }; if ($Domain) { $ports += 80, 443 }
-Get-NetFirewallRule -DisplayName 'Guru IT Vision HTTPS*' -ErrorAction SilentlyContinue | Remove-NetFirewallRule
+Get-NetFirewallRule -DisplayName 'Guru IT Vision HTTPS*', 'GuruView HTTPS*' -ErrorAction SilentlyContinue | Remove-NetFirewallRule
 $profile = if ($Domain) { 'Any' } else { 'Domain,Private' }
-New-NetFirewallRule -DisplayName 'Guru IT Vision HTTPS' -Direction Inbound -Protocol TCP -LocalPort $ports -Action Allow -Profile $profile | Out-Null
+New-NetFirewallRule -DisplayName 'GuruView HTTPS' -Direction Inbound -Protocol TCP -LocalPort $ports -Action Allow -Profile $profile | Out-Null
 
 Start-Sleep -Seconds 4
 if ($Lan) {

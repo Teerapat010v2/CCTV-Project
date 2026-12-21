@@ -235,11 +235,35 @@ func siteAllowed(p *Principal, siteID string) bool {
 
 var adminSitePath = regexp.MustCompile(`^/api/(update/(check|apply)|devices/(test|discover|set-ip|activate|[a-f0-9]{8}|[a-f0-9]{8}/info|[a-f0-9]{8}/(set-codec|camera)))$`)
 
-// hubMay: the only calls the central server (the hub token) may make on a customer server. The provider
-// sees whether cameras and the disk are fine; it gets no video, recordings, snapshots or settings.
-// shortcut: one fixed allow-list, no per-customer setting; add a setting if a customer wants remote support.
+// hubView: the customer lets people sign in at the central server watch this server's cameras (off until the
+// customer's administrator turns it on).
+func hubView() bool { return store.Settings()["hubView"] == true }
+
+// viewGET: the read-only calls a viewer may make: live video, recordings, events.
+func viewGET(path string) bool {
+	switch path {
+	case "/api/cameras", "/api/health", "/api/stream.m3u8", "/api/recordings", "/api/recordings/file",
+		"/api/recordings/export", "/api/events", "/api/events/thumb", "/api/detect/live":
+		return true
+	}
+	return strings.HasPrefix(path, "/api/hls/")
+}
+
+// hubMay: what the central server (the hub token) may ask of a customer server. Status always: whether cameras
+// and the disk are fine. Video, recordings and events only when the customer turned hubView on, for the
+// customer's own people who sign in at the hub. Settings, devices, talk-back and updates never.
+// shortcut: the hub decides who may watch (hubWatchers); a hub run by the provider could change that, so this is
+// a policy the customer accepts by switching hubView on, not a technical wall. End-to-end keys would be one.
 func hubMay(method, path string) bool {
-	return method == http.MethodGet && (path == "/api/health" || path == "/api/cameras" || path == "/api/storage")
+	if method != http.MethodGet {
+		return false
+	}
+	return statusGET(path) || (hubView() && viewGET(path))
+}
+
+// statusGET: the calls that only say whether things work.
+func statusGET(path string) bool {
+	return path == "/api/health" || path == "/api/cameras" || path == "/api/storage"
 }
 
 // hubCameraView: a camera as the central server sees it: name and state, nothing about streams or codecs.
@@ -253,15 +277,8 @@ func hubCameraView(list []store.Obj) []store.Obj {
 
 // siteActionAllowed: which site-scoped calls a role may make (same rule for this server and remote sites).
 func siteActionAllowed(method, path, role string) bool {
-	if method == http.MethodGet {
-		switch path {
-		case "/api/cameras", "/api/health", "/api/stream.m3u8", "/api/recordings", "/api/recordings/file",
-			"/api/recordings/export", "/api/events", "/api/events/thumb", "/api/detect/live":
-			return true
-		}
-		if strings.HasPrefix(path, "/api/hls/") {
-			return true
-		}
+	if method == http.MethodGet && viewGET(path) {
+		return true
 	}
 	if role != "admin" {
 		return false

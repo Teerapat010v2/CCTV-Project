@@ -6,7 +6,7 @@ const crypto = require('node:crypto');
 
 const DATA_DIR = process.env.GIV_DATA_DIR || path.join(__dirname, '..', 'data');
 const DEFAULT_SETTINGS = {
-  appName: process.env.GIV_APP_NAME || 'Guru IT Vision',
+  appName: process.env.GIV_APP_NAME || 'GuruView',
   siteName: 'เซิร์ฟเวอร์นี้', // name of this server's own cameras in the site list
   retentionDays: 30, // recordings older than this are deleted
   reserveGB: 10, // keep at least this much (or 5 %) free on the recording disk
@@ -68,7 +68,7 @@ function setSettings(patch) {
   save('settings.json');
 }
 
-// Remote sites (other Guru IT Vision servers) this server can show, when used as the central hub.
+// Remote sites (other GuruView servers) this server can show, when used as the central hub.
 const sites = () => load('sites.json', []);
 function setSites(list) { cache['sites.json'] = list; save('sites.json'); }
 // One-time codes a customer enters on their server to join this hub.

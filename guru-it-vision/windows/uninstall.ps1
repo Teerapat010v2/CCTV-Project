@@ -1,5 +1,5 @@
 ﻿#Requires -Version 5.1
-# Guru IT Vision - ถอนการติดตั้งบน Windows (ภาพบันทึกจะไม่ถูกลบถ้าไม่ได้ยืนยัน)
+# GuruView - ถอนการติดตั้งบน Windows (ภาพบันทึกจะไม่ถูกลบถ้าไม่ได้ยืนยัน)
 param([switch]$Yes, [switch]$KeepData)
 $ErrorActionPreference = 'Stop'
 $id = [Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()
@@ -8,10 +8,10 @@ if (-not $id.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
   exit
 }
 $conf = Join-Path $env:ProgramData 'GuruITVision\config\install.json'
-if (-not (Test-Path $conf)) { Write-Host 'ไม่พบการติดตั้ง Guru IT Vision'; exit 0 }
+if (-not (Test-Path $conf)) { Write-Host 'ไม่พบการติดตั้ง GuruView'; exit 0 }
 $c = Get-Content $conf -Raw | ConvertFrom-Json
 if (-not $Yes) {
-  $a = Read-Host "ถอนการติดตั้ง Guru IT Vision จาก $($c.installDir) ? พิมพ์ yes เพื่อยืนยัน"
+  $a = Read-Host "ถอนการติดตั้ง GuruView จาก $($c.installDir) ? พิมพ์ yes เพื่อยืนยัน"
   if ($a -ne 'yes') { Write-Host 'ยกเลิก'; exit 0 }
 }
 foreach ($s in @('guru-it-vision-updater', 'guru-it-vision-https', 'guru-it-vision', 'guru-it-vision-go2rtc')) {
@@ -21,9 +21,9 @@ foreach ($s in @('guru-it-vision-updater', 'guru-it-vision-https', 'guru-it-visi
     if (Test-Path $exe) { & $exe uninstall | Out-Null } else { & sc.exe delete $s | Out-Null }
   }
 }
-Get-NetFirewallRule -DisplayName 'Guru IT Vision*' -ErrorAction SilentlyContinue | Remove-NetFirewallRule
+Get-NetFirewallRule -DisplayName 'Guru IT Vision*', 'GuruView*' -ErrorAction SilentlyContinue | Remove-NetFirewallRule
 foreach ($dir in @([Environment]::GetFolderPath('CommonPrograms'), [Environment]::GetFolderPath('CommonDesktopDirectory'))) {
-  Remove-Item (Join-Path $dir 'Guru IT Vision.url'), (Join-Path $dir 'Guru IT Vision.lnk') -Force -ErrorAction SilentlyContinue
+  Remove-Item (Join-Path $dir 'GuruView.url'), (Join-Path $dir 'GuruView.lnk'), (Join-Path $dir 'Guru IT Vision.url'), (Join-Path $dir 'Guru IT Vision.lnk') -Force -ErrorAction SilentlyContinue
 }
 Remove-Item 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\GuruITVision' -Recurse -Force -ErrorAction SilentlyContinue
 

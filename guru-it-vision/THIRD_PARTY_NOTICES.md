@@ -1,10 +1,10 @@
 # Third-party notices
 
-Guru IT Vision uses the open-source components below. Their licences are their own; none of them
-is changed by the Guru IT Vision licence (see `LICENSE`). Guru IT Vision does **not** include
+GuruView uses the open-source components below. Their licences are their own; none of them
+is changed by the GuruView licence (see `LICENSE`). GuruView does **not** include
 these components in its own download, except the Go standard library, which is compiled into the
 `giv` program. The installer downloads the others from their publishers when you install, and
-puts each one in the Guru IT Vision folder (the Windows installer can also carry them inside an
+puts each one in the GuruView folder (the Windows installer can also carry them inside an
 offline package; see "FFmpeg" below).
 
 | Component | What it does here | Licence | Where it comes from |
@@ -23,11 +23,11 @@ publisher's repository is the authority for its licence.
 
 ## FFmpeg
 
-FFmpeg is used as a separate program that Guru IT Vision starts; it is not linked into Guru IT
+FFmpeg is used as a separate program that GuruView starts; it is not linked into Guru IT
 Vision. The Windows build downloaded by the installer is licensed under the GNU General Public
 License version 3, and the complete source code for it is available from the publisher at
 https://www.gyan.dev/ffmpeg/builds/ and from https://ffmpeg.org/ . If you receive FFmpeg inside an
-offline Guru IT Vision package, Guru IT will give you, on request, the corresponding source code
+offline GuruView package, Guru IT will give you, on request, the corresponding source code
 or a link to it for at least three years after you received it. The GPL gives you the right to
 copy, change and pass on that program under the same licence.
 

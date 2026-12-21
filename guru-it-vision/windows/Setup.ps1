@@ -1,5 +1,5 @@
 ﻿#Requires -Version 5.1
-# Guru IT Vision - หน้าต่างติดตั้งสำหรับ Windows (เรียก install.ps1 ให้ทำงานจริง)
+# GuruView - หน้าต่างติดตั้งสำหรับ Windows (เรียก install.ps1 ให้ทำงานจริง)
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
 [System.Windows.Forms.Application]::EnableVisualStyles()
@@ -9,7 +9,9 @@ $upgrade = Test-Path $existing
 
 $font = New-Object System.Drawing.Font('Segoe UI', 10)
 $form = New-Object System.Windows.Forms.Form
-$form.Text = 'Guru IT Vision — ติดตั้ง'
+$form.Text = 'GuruView — ติดตั้ง'
+$logo = Join-Path $PSScriptRoot 'guruview.ico'
+if (Test-Path $logo) { $form.Icon = New-Object System.Drawing.Icon $logo }
 $form.ClientSize = New-Object System.Drawing.Size(600, 640)
 $form.StartPosition = 'CenterScreen'
 $form.FormBorderStyle = 'FixedDialog'
@@ -36,7 +38,7 @@ $band.Location = New-Object System.Drawing.Point(0, 0); $band.Size = New-Object 
 $band.BackColor = [System.Drawing.Color]::FromArgb(6, 104, 211)
 $form.Controls.Add($band)
 $title = New-Object System.Windows.Forms.Label
-$title.Text = 'Guru IT Vision'; $title.ForeColor = [System.Drawing.Color]::White
+$title.Text = 'GuruView'; $title.ForeColor = [System.Drawing.Color]::White
 $title.Font = New-Object System.Drawing.Font('Segoe UI Semibold', 18); $title.Location = New-Object System.Drawing.Point(20, 8); $title.AutoSize = $true
 $band.Controls.Add($title)
 $sub = New-Object System.Windows.Forms.Label
@@ -130,10 +132,10 @@ $timer.Add_Tick({
     if ($script:proc.ExitCode -eq 0) {
       $go.Text = 'เปิดโปรแกรม'; $go.Enabled = $true
       $go.Tag = 'open'
-      [System.Windows.Forms.MessageBox]::Show('ติดตั้งเสร็จแล้ว กด "เปิดโปรแกรม" เพื่อเข้าใช้งาน', 'Guru IT Vision') | Out-Null
+      [System.Windows.Forms.MessageBox]::Show('ติดตั้งเสร็จแล้ว กด "เปิดโปรแกรม" เพื่อเข้าใช้งาน', 'GuruView') | Out-Null
     } else {
       $go.Text = 'ลองใหม่'; $go.Enabled = $true
-      [System.Windows.Forms.MessageBox]::Show('ติดตั้งไม่สำเร็จ ดูข้อความด้านล่าง แล้วกด "ลองใหม่"', 'Guru IT Vision') | Out-Null
+      [System.Windows.Forms.MessageBox]::Show('ติดตั้งไม่สำเร็จ ดูข้อความด้านล่าง แล้วกด "ลองใหม่"', 'GuruView') | Out-Null
     }
   }
 })

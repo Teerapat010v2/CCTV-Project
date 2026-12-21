@@ -1,5 +1,5 @@
 'use strict';
-/* Guru IT Vision — single-page app, plain JS, no build step. */
+/* GuruView — single-page app, plain JS, no build step. */
 
 const $ = (s, el = document) => el.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -98,6 +98,8 @@ async function api(path, { method = 'GET', body } = {}) {
 // Base path for calls about the selected site's cameras (this server or a remote one).
 const siteBase = (id = state.siteId) => `/s/${encodeURIComponent(id)}`;
 const currentSite = () => state.sites.find(s => s.id === state.siteId);
+// The provider's staff (admins at the central server) see a customer's site as status only; its own people sign in as viewers.
+const statusOnlySite = () => state.siteId !== 'local' && state.me.role === 'admin';
 
 function formData(form) {
   return Object.fromEntries(new FormData(form).entries());

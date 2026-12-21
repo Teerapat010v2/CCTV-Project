@@ -262,7 +262,7 @@ func (s *Server) notifyAPI(w http.ResponseWriter, r *http.Request, p string, who
 			return fail(400, "ยังไม่ได้ตั้งค่าช่องทางแจ้งเตือน")
 		}
 		out := store.Obj{}
-		for ch, err := range sendAlert(r.Context(), c, "✅ ทดสอบการแจ้งเตือนจาก Guru IT Vision", "") {
+		for ch, err := range sendAlert(r.Context(), c, "✅ ทดสอบการแจ้งเตือนจาก GuruView", "") {
 			if err != nil {
 				out[ch] = err.Error()
 			} else {

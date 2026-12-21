@@ -1,6 +1,6 @@
 ﻿#Requires -Version 5.1
 <#
- Guru IT Vision - ตัวติดตั้งสำหรับ Windows 10 / 11 และ Windows Server 2016 ขึ้นไป (64 บิต)
+ GuruView - ตัวติดตั้งสำหรับ Windows 10 / 11 และ Windows Server 2016 ขึ้นไป (64 บิต)
  ติดตั้งเป็น Windows Service 2 ตัว (แอป + ตัวรับภาพจากกล้อง) ไม่ใช้ Docker รันอัตโนมัติเมื่อเปิดเครื่อง
  รันซ้ำเพื่ออัปเกรด: ข้อมูลเดิม (ผู้ใช้ อุปกรณ์ ภาพบันทึก) ไม่หาย
 
@@ -301,7 +301,7 @@ $dep
     if ($LASTEXITCODE -ne 0) { throw "สร้าง service $name ไม่สำเร็จ" }
   }
 
-  Install-Svc "$AppId-go2rtc" 'Guru IT Vision - Stream engine' 'รับภาพจากกล้องและส่งต่อให้เว็บ (go2rtc)' $go2rtc "-config `"$g2c`"" $DataDir @{} ''
+  Install-Svc "$AppId-go2rtc" 'GuruView - Stream engine' 'รับภาพจากกล้องและส่งต่อให้เว็บ (go2rtc)' $go2rtc "-config `"$g2c`"" $DataDir @{} ''
   if ($goMode) {
     $vars = @{
       GIV_PORT = "$WebPort"; GIV_DATA_DIR = $DataDir; GIV_GO2RTC_URL = "http://127.0.0.1:$Go2rtcApiPort"
@@ -309,7 +309,7 @@ $dep
       GIV_SELF_UPDATE = '1' # update key is embedded in the binary
     }
     if (Test-Path $node) { $vars.GIV_NODE = $node }
-    Install-Svc $AppId 'Guru IT Vision' 'เว็บแอปดูกล้องวงจรปิด' (Join-Path $app 'giv.exe') '' $InstallDir $vars "$AppId-go2rtc"
+    Install-Svc $AppId 'GuruView' 'เว็บแอปดูกล้องวงจรปิด' (Join-Path $app 'giv.exe') '' $InstallDir $vars "$AppId-go2rtc"
     # the app updates itself (signed package, see GIV_SELF_UPDATE): the separate updater service of the Node build is not needed
     $old = "$AppId-updater"
     if (Get-Service -Name $old -ErrorAction SilentlyContinue) {
@@ -318,13 +318,13 @@ $dep
       if (Test-Path $oldExe) { & $oldExe uninstall | Out-Null } else { & sc.exe delete $old | Out-Null }
     }
   } else {
-  Install-Svc $AppId 'Guru IT Vision' 'เว็บแอปดูกล้องวงจรปิด' $node "`"$(Join-Path $app 'server\app.js')`"" $app @{
+  Install-Svc $AppId 'GuruView' 'เว็บแอปดูกล้องวงจรปิด' $node "`"$(Join-Path $app 'server\app.js')`"" $app @{
     GIV_PORT = "$WebPort"; GIV_DATA_DIR = $DataDir; GIV_GO2RTC_URL = "http://127.0.0.1:$Go2rtcApiPort"
     GIV_RTSP_URL = "rtsp://127.0.0.1:$RtspPort"; GIV_REC_DIR = $RecordingsDir; GIV_AI_DIR = $aiDir
     GIV_FFMPEG = $ffmpeg; NODE_ENV = 'production'; GIV_SELF_UPDATE = '1'; GIV_UPDATE_KEY = (Join-Path $cfg 'update-public.pem')
   } "$AppId-go2rtc"
   # Software update: runs as SYSTEM (the web service cannot write its own code), applies only signed packages
-  Install-Svc "$AppId-updater" 'Guru IT Vision - Updater' 'ติดตั้งอัปเดตเวอร์ชันที่ดาวน์โหลดและตรวจลายเซ็นแล้ว' $node "`"$(Join-Path $app 'server\apply-update.js')`" --watch" $InstallDir @{
+  Install-Svc "$AppId-updater" 'GuruView - Updater' 'ติดตั้งอัปเดตเวอร์ชันที่ดาวน์โหลดและตรวจลายเซ็นแล้ว' $node "`"$(Join-Path $app 'server\apply-update.js')`" --watch" $InstallDir @{
     GIV_DATA_DIR = $DataDir; GIV_SERVICE = $AppId; GIV_UPDATE_KEY = (Join-Path $cfg 'update-public.pem')
   } '' 'LocalSystem'
   }
@@ -365,10 +365,10 @@ $dep
 
   # ---------------------------------------------------------- firewall (home/work networks only, not public)
   if (Ask-YesNo "เปิดไฟร์วอลล์ Windows ให้เครื่องอื่นในเครือข่ายเข้าได้ (พอร์ต $WebPort, $WebRtcPort) ไหม?" $Firewall) {
-    Get-NetFirewallRule -DisplayName 'Guru IT Vision*' -ErrorAction SilentlyContinue | Remove-NetFirewallRule
-    New-NetFirewallRule -DisplayName 'Guru IT Vision (เว็บ)' -Direction Inbound -Protocol TCP -LocalPort $WebPort -Action Allow -Profile Domain, Private | Out-Null
-    New-NetFirewallRule -DisplayName 'Guru IT Vision (ภาพสด TCP)' -Direction Inbound -Protocol TCP -LocalPort $WebRtcPort -Action Allow -Profile Domain, Private | Out-Null
-    New-NetFirewallRule -DisplayName 'Guru IT Vision (ภาพสด UDP)' -Direction Inbound -Protocol UDP -LocalPort $WebRtcPort -Action Allow -Profile Domain, Private | Out-Null
+    Get-NetFirewallRule -DisplayName 'Guru IT Vision*', 'GuruView*' -ErrorAction SilentlyContinue | Remove-NetFirewallRule
+    New-NetFirewallRule -DisplayName 'GuruView (เว็บ)' -Direction Inbound -Protocol TCP -LocalPort $WebPort -Action Allow -Profile Domain, Private | Out-Null
+    New-NetFirewallRule -DisplayName 'GuruView (ภาพสด TCP)' -Direction Inbound -Protocol TCP -LocalPort $WebRtcPort -Action Allow -Profile Domain, Private | Out-Null
+    New-NetFirewallRule -DisplayName 'GuruView (ภาพสด UDP)' -Direction Inbound -Protocol UDP -LocalPort $WebRtcPort -Action Allow -Profile Domain, Private | Out-Null
     Say 'เปิดพอร์ตในไฟร์วอลล์แล้ว (เฉพาะเครือข่าย Private/Domain)'
   } else {
     Warn 'ไม่ได้เปิดไฟร์วอลล์ — เครื่องอื่นจะเข้าเว็บนี้ไม่ได้จนกว่าจะเปิดพอร์ตเอง'
@@ -389,10 +389,12 @@ $dep
     $key = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\GuruITVision'
     New-Item -Path $key -Force | Out-Null
     $props = @{
-      DisplayName = 'Guru IT Vision'; Publisher = 'Guru IT'; InstallLocation = $InstallDir
+      DisplayName = 'GuruView'; Publisher = 'Guru IT Solution'; InstallLocation = $InstallDir
       DisplayVersion = $(if ($goMode) { (& (Join-Path $bin 'giv.exe') version | Select-Object -First 1) } else { (Get-Content (Join-Path $app 'package.json') -Raw | ConvertFrom-Json).version })
       UninstallString = "powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$(Join-Path $scripts 'uninstall.ps1')`""
     }
+    $ico = Join-Path $env:ProgramData 'GuruITVision\guru.ico' # made by make-shortcut.ps1
+    if (Test-Path $ico) { $props.DisplayIcon = $ico }
     foreach ($k in $props.Keys) { New-ItemProperty -Path $key -Name $k -Value $props[$k] -Force | Out-Null }
     New-ItemProperty -Path $key -Name NoModify -Value 1 -PropertyType DWord -Force | Out-Null
   }

@@ -41,7 +41,7 @@ async function renderLiveHome() {
 }
 
 async function renderLive() {
-  if (state.siteId !== 'local') return renderSiteStatus();
+  if (statusOnlySite()) return renderSiteStatus();
   await loadSites().catch(() => {});
   const multi = state.sites.length > 1;
   setTitle(multi && currentSite() ? currentSite().name : 'ดูสด', multi ? `<a class="pill" href="#/live">${ICON.prev} ทุกพื้นที่</a>` : '');
@@ -101,7 +101,7 @@ function drawLive() {
     t.className = 'tile';
     t.dataset.id = cam.id;
     t.innerHTML = `<div class="tile-label">${statusDot(cam.online, cam.problem)}${esc(cam.name)}</div><span class="tile-badge">${pickStream(cam, state.quality).q === 'main' ? 'HD' : 'SD'}</span>`;
-    t.onclick = () => { location.hash = '#/view/' + encodeURIComponent(cam.id); };
+    t.onclick = () => { if (!isLocked()) location.hash = '#/view/' + encodeURIComponent(cam.id); };
     grid.append(t);
     if (cam.problem) t.insertAdjacentHTML('beforeend', problemHtml(cam.problem));
     else playIn(t, cam, state.quality);

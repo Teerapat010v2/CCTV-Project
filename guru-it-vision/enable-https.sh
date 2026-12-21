@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Guru IT Vision - HTTPS with Caddy (single binary, free, open source), added in front of the app.
+# GuruView - HTTPS with Caddy (single binary, free, open source), added in front of the app.
 # Nothing else on the server is changed. Two modes, which can be used together:
 #
 #   A) Inside the LAN (needed for the "talk" button, browsers only allow the microphone on https):
@@ -27,7 +27,7 @@ warn() { printf '\033[1;33m!!\033[0m %s\n' "$*"; }
 die()  { printf '\033[1;31mERROR:\033[0m %s\n' "$*" >&2; exit 1; }
 
 [[ $EUID -eq 0 ]] || die "ต้องรันด้วย sudo"
-[[ -f "$INSTALL_DIR/.installed" ]] || die "ยังไม่ได้ติดตั้ง Guru IT Vision (รัน install.sh ก่อน)"
+[[ -f "$INSTALL_DIR/.installed" ]] || die "ยังไม่ได้ติดตั้ง GuruView (รัน install.sh ก่อน)"
 # shellcheck disable=SC1091
 source "$INSTALL_DIR/config/install.conf"
 
@@ -134,7 +134,7 @@ chmod 700 "$INSTALL_DIR/data/caddy"
 
 cat > "$UNIT" <<EOF
 [Unit]
-Description=Guru IT Vision - HTTPS (Caddy)
+Description=GuruView - HTTPS (Caddy)
 After=network-online.target $APP_ID.service
 Wants=network-online.target
 

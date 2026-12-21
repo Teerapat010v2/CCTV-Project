@@ -83,7 +83,7 @@ function inviteSheet() {
       <div style="display:grid;gap:14px">
         <label class="field"><span>ชื่อพื้นที่ / ชื่อลูกค้า</span><input class="input" name="name" placeholder="เช่น ร้านกาแฟสาขา 1" maxlength="60"></label>
         <div class="note" data-result style="display:none"></div>
-        <div class="muted" style="font-size:13px">ระบบจะสร้างรหัสเชื่อมต่อ ให้ลูกค้ากรอกรหัสนี้ที่ ตั้งค่า > เชื่อมต่อบริการ บนเครื่อง Guru IT Vision ของเขา เสร็จแล้วพื้นที่จะโผล่ที่นี่เอง</div>
+        <div class="muted" style="font-size:13px">ระบบจะสร้างรหัสเชื่อมต่อ ให้ลูกค้ากรอกรหัสนี้ที่ ตั้งค่า > เชื่อมต่อบริการ บนเครื่อง GuruView ของเขา เสร็จแล้วพื้นที่จะโผล่ที่นี่เอง</div>
         <div class="note hidden" data-note></div>
       </div>
       <div class="actions">

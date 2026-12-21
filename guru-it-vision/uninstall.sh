@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Guru IT Vision - remove everything this app installed. Nothing else on the server is touched.
+# GuruView - remove everything this app installed. Nothing else on the server is touched.
 #   sudo bash uninstall.sh              # asks whether to keep a backup of the data folder
 set -euo pipefail
 
@@ -9,7 +9,7 @@ INSTALL_DIR="${INSTALL_DIR:-/opt/guru-it-vision}"
 
 [[ $EUID -eq 0 ]] || { echo "ต้องรันด้วย sudo"; exit 1; }
 
-read -rp "ถอนการติดตั้ง Guru IT Vision จาก $INSTALL_DIR ? พิมพ์ yes เพื่อยืนยัน: " ok
+read -rp "ถอนการติดตั้ง GuruView จาก $INSTALL_DIR ? พิมพ์ yes เพื่อยืนยัน: " ok
 [[ "$ok" == "yes" ]] || { echo "ยกเลิก"; exit 0; }
 
 for s in "$APP_ID-update.path" "$APP_ID-update.service" "$APP_ID-https.service" "$APP_ID.service" "$APP_ID-go2rtc.service"; do

@@ -1,5 +1,5 @@
 @echo off
-rem Guru IT Vision - Windows setup launcher (asks for administrator rights by itself)
+rem GuruView - Windows setup launcher (asks for administrator rights by itself)
 chcp 65001 >nul
 net session >/dev/null 2>&1
 if %errorlevel% neq 0 (

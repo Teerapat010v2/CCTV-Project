@@ -235,6 +235,20 @@ func (s *Server) proxyRemote(w http.ResponseWriter, r *http.Request, site store.
 	return nil
 }
 
+// statusCameras: a customer's camera list cut down to name and state, for the provider's staff.
+func (s *Server) statusCameras(w http.ResponseWriter, site store.Obj) error {
+	st, body, err := siteFetch(s.ctx, site, "/api/cameras", 6*time.Second)
+	if err != nil {
+		return fail(502, fmt.Sprintf("เชื่อมต่อ %q ไม่ได้ (ออฟไลน์?)", store.Str(site, "name")))
+	}
+	var list []store.Obj
+	if st < 200 || st >= 300 || json.Unmarshal(body, &list) != nil {
+		return fail(502, fmt.Sprintf("ปลายทางตอบกลับ %d", st))
+	}
+	send(w, 200, hubCameraView(list))
+	return nil
+}
+
 // siteRequest: /s/<siteId>/api/... is a site-scoped call, for this server ("local") or proxied to a remote site.
 func (s *Server) siteRequest(w http.ResponseWriter, r *http.Request, siteID, rest, rawQuery string) error {
 	me := principal(r)
@@ -262,6 +276,14 @@ func (s *Server) siteRequest(w http.ResponseWriter, r *http.Request, siteID, res
 	}
 	if site == nil {
 		return fail(404, "ไม่พบพื้นที่")
+	}
+	if me.Admin() { // the provider's own staff see status only; a customer signs in as a viewer to watch
+		if r.Method != http.MethodGet || !statusGET(rest) {
+			return fail(403, "ผู้ให้บริการดูได้เฉพาะสถานะของกล้องและดิสก์")
+		}
+		if rest == "/api/cameras" {
+			return s.statusCameras(w, site)
+		}
 	}
 	if isMutating(r) {
 		s.audit("remote-admin", store.Obj{"user": me.Username, "ip": s.clientIP(r)}, store.Obj{"site": site["id"], "siteName": site["name"], "action": r.Method + " " + rest})
@@ -327,14 +349,17 @@ func (s *Server) handleUpgrade(w http.ResponseWriter, r *http.Request) error {
 		rejectUpgrade(w, 401)
 		return nil
 	}
-	if me.Hub || !siteAllowed(me, siteID) { // a hub token never opens video
+	if !siteAllowed(me, siteID) || (me.Hub && siteID != Local) { // a hub never chains through another hub
 		rejectUpgrade(w, 403)
 		return nil
 	}
 	src := r.URL.Query().Get("src")
 	path := "/api/ws?src=" + url.QueryEscape(src)
-	talk := strings.HasSuffix(src, "_talk") // speaking through a camera is for administrators
-	if talk && !me.Admin() {
+	talk := strings.HasSuffix(src, "_talk") // speaking through a camera is for this server's administrators only
+	switch {
+	case talk && (me.Hub || !me.Admin()),
+		me.Hub && !hubView(),                     // the customer has not opened this server to the hub
+		me.Admin() && !me.Hub && siteID != Local: // the provider's staff see status only
 		rejectUpgrade(w, 403)
 		return nil
 	}

@@ -3,5 +3,5 @@ package public
 
 import "embed"
 
-//go:embed index.html app.js app.css i18n.js icon.svg js
+//go:embed index.html app.js app.css i18n.js icon.png icon.ico js
 var FS embed.FS

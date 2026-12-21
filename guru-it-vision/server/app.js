@@ -1,5 +1,5 @@
 'use strict';
-// Guru IT Vision - web server. No external dependencies (Node >= 18).
+// GuruView - web server. No external dependencies (Node >= 18).
 //
 // Every install is a "site" server (cameras on its own LAN). Any install can also act as the
 // central hub: it lists remote sites (other installs, reached over VPN) and proxies their API and
@@ -1285,7 +1285,7 @@ function manifest(res) {
   send(res, 200, {
     name, short_name: name, start_url: '/', display: 'standalone',
     background_color: '#0b0d10', theme_color: '#0b0d10',
-    icons: [{ src: '/icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' }],
+    icons: [{ src: '/icon.png', sizes: '512x512', type: 'image/png', purpose: 'any' }],
   }, { 'Content-Type': 'application/manifest+json; charset=utf-8' });
 }
 
