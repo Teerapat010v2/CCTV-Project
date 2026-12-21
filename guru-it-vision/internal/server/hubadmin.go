@@ -124,16 +124,23 @@ func (s *Server) overview(ctx context.Context) []store.Obj {
 			}
 			cams, _ := res[1].([]any)
 			var on, prob int
+			down := []string{}
 			for _, c := range cams {
 				if o, ok := c.(map[string]any); ok {
 					if o["online"] == true {
 						on++
 					}
+					bad := o["online"] == false
 					if v := o["problem"]; v != nil && v != "" && v != false {
 						prob++
+						bad = true
+					}
+					if bad {
+						down = append(down, store.Str(o, "name"))
 					}
 				}
 			}
+			row["camerasDown"] = down
 			row["online"], row["version"], row["streamEngine"] = true, h["version"], h["streamEngine"] == true
 			row["cameras"], row["camerasOnline"], row["camerasProblem"] = len(cams), on, prob
 			row["disk"], row["retentionDays"] = nil, nil

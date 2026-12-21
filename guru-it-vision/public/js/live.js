@@ -41,6 +41,7 @@ async function renderLiveHome() {
 }
 
 async function renderLive() {
+  if (state.siteId !== 'local') return renderSiteStatus();
   await loadSites().catch(() => {});
   const multi = state.sites.length > 1;
   setTitle(multi && currentSite() ? currentSite().name : 'ดูสด', multi ? `<a class="pill" href="#/live">${ICON.prev} ทุกพื้นที่</a>` : '');

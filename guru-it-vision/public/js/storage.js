@@ -39,7 +39,7 @@ async function renderStorage() {
         <dt>พื้นที่พอเก็บได้</dt><dd>${fitDays ? `ประมาณ ${fitDays} วัน` + (fitDays < s.retentionDays ? ` ⚠ น้อยกว่าที่ตั้งไว้ (${s.retentionDays} วัน) ภาพเก่าจะถูกเขียนทับก่อนครบ` : '') : '-'}</dd>
       </dl>
     </div>
-    <div class="section"><h3>การเก็บภาพ</h3>
+    <div class="section"><h2>การเก็บภาพ</h2>
       <form class="card" data-ret>
         <div class="row2">
           <label class="field"><span>เก็บย้อนหลัง (วัน)</span><input class="input" name="retentionDays" inputmode="numeric" value="${esc(s.retentionDays)}"></label>
@@ -49,7 +49,7 @@ async function renderStorage() {
         <div><button class="btn" type="submit">บันทึก</button></div>
       </form>
     </div>
-    <div class="section"><h3>สถานะการบันทึกรายกล้อง</h3>
+    <div class="section"><h2>สถานะการบันทึกรายกล้อง</h2>
       <div class="list">${s.cameras.length ? s.cameras.map(c => {
         const [cls, label] = REC_STATE[c.state] || ['', c.state];
         return `<div class="item" style="cursor:default">

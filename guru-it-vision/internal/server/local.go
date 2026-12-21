@@ -86,6 +86,9 @@ func jsNumber(v any) float64 {
 
 func (s *Server) localAPI(w http.ResponseWriter, r *http.Request, p string, q url.Values, me *Principal, who store.Obj) (bool, error) {
 	m := r.Method
+	if me.Hub && !hubMay(m, p) {
+		return true, fail(403, "เซิร์ฟเวอร์กลางดูได้เฉพาะสถานะของกล้องและดิสก์")
+	}
 	scoped := p == "/api/cameras" || p == "/api/stream.m3u8" || strings.HasPrefix(p, "/api/hls/") || p == "/api/brands" ||
 		strings.HasPrefix(p, "/api/devices") || strings.HasPrefix(p, "/api/recordings") || p == "/api/storage" ||
 		strings.HasPrefix(p, "/api/events") || p == "/api/detect/live" || p == "/api/ai" || p == "/api/detect/zone" ||
@@ -100,7 +103,11 @@ func (s *Server) localAPI(w http.ResponseWriter, r *http.Request, p string, q ur
 	}
 	switch {
 	case p == "/api/cameras" && m == "GET":
-		send(w, 200, s.cameraList())
+		list := s.cameraList()
+		if me.Hub {
+			list = hubCameraView(list)
+		}
+		send(w, 200, list)
 		return true, nil
 	case p == "/api/health" && m == "GET":
 		send(w, 200, store.Obj{"ok": true, "streamEngine": media.Alive(), "version": Version})

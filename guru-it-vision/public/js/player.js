@@ -46,7 +46,7 @@ function playIn(container, cam, quality) {
 
 function problemHtml(problem) {
   const fix = state.me && state.me.role === 'admin' && problem !== 'offline' ? '<br><small>แก้ไขได้ที่แท็บอุปกรณ์</small>' : '';
-  return `<div class="tile-msg bad"><div>⚠ ${PROBLEM_TEXT[problem] || problem}${fix}</div></div>`;
+  return `<div class="tile-msg bad"><div>⚠ ${esc(PROBLEM_TEXT[problem] || problem)}${fix}</div></div>`;
 }
 
 // If no picture arrives within 12 s, say so instead of leaving a black box.

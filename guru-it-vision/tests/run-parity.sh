@@ -3,6 +3,7 @@
 #   bash tests/run-parity.sh            (needs: node, go)
 # Known, intended differences (Go is better): static-badpct (Go's HTTP layer answers a bad %-escape itself),
 # export-nothing (Go says "FFmpeg not installed", Node a generic 500), big-body (Go answers 413, Node drops the socket).
+# hub-bearer-me/users/devices (the hub token may only read status in Go: health, cameras, storage; Node still lets it do everything).
 set -uo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 T="$(mktemp -d)"; trap 'kill $NP $GP 2>/dev/null; rm -rf "$T"' EXIT

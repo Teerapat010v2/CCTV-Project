@@ -397,7 +397,7 @@ button.item:hover, a.item:hover, label.item:hover { background: var(--surface-2)
 @media (max-width: 760px) { .fab { bottom: calc(var(--tabbar) + 16px + env(safe-area-inset-bottom)); right: 16px; } }
 
 .section { margin-top: 22px; }
-.section h3 { font-size: 13px; color: var(--muted); margin: 0 2px 8px; font-weight: 600; }
+.section h2 { font-size: 13px; color: var(--muted); margin: 0 2px 8px; font-weight: 600; }
 .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 16px; display: grid; gap: 14px; }
 .ai-level summary { cursor: pointer; }
 
@@ -406,6 +406,9 @@ button.item:hover, a.item:hover, label.item:hover { background: var(--surface-2)
   position: fixed; inset: 0; background: rgba(8, 12, 16, .55); z-index: 30;
   display: grid; place-items: center; padding: 24px;
 }
+.sheet:focus, .view:focus { outline: 0; }
+.skip-link { position: absolute; left: 8px; top: -60px; z-index: 100; padding: 10px 14px; border-radius: 6px; background: var(--surface); color: var(--text); border: 1px solid var(--line); }
+.skip-link:focus { top: 8px; }
 .sheet {
   width: 100%; max-width: 680px; max-height: calc(100vh - 48px); overflow: auto; overflow-x: hidden;
   background: var(--bg); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 24px 60px rgba(0, 0, 0, .4);

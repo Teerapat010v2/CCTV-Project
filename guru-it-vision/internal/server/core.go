@@ -235,6 +235,22 @@ func siteAllowed(p *Principal, siteID string) bool {
 
 var adminSitePath = regexp.MustCompile(`^/api/(update/(check|apply)|devices/(test|discover|set-ip|activate|[a-f0-9]{8}|[a-f0-9]{8}/info|[a-f0-9]{8}/(set-codec|camera)))$`)
 
+// hubMay: the only calls the central server (the hub token) may make on a customer server. The provider
+// sees whether cameras and the disk are fine; it gets no video, recordings, snapshots or settings.
+// shortcut: one fixed allow-list, no per-customer setting; add a setting if a customer wants remote support.
+func hubMay(method, path string) bool {
+	return method == http.MethodGet && (path == "/api/health" || path == "/api/cameras" || path == "/api/storage")
+}
+
+// hubCameraView: a camera as the central server sees it: name and state, nothing about streams or codecs.
+func hubCameraView(list []store.Obj) []store.Obj {
+	out := make([]store.Obj, 0, len(list))
+	for _, c := range list {
+		out = append(out, store.Obj{"id": c["id"], "name": c["name"], "online": c["online"], "problem": c["problem"]})
+	}
+	return out
+}
+
 // siteActionAllowed: which site-scoped calls a role may make (same rule for this server and remote sites).
 func siteActionAllowed(method, path, role string) bool {
 	if method == http.MethodGet {

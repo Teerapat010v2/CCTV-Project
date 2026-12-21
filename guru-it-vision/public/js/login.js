@@ -27,7 +27,7 @@ async function renderLogin() {
           <input class="input" name="username" autocomplete="username" autocapitalize="none" required></label>
         <label class="field"><span>รหัสผ่าน</span>
           <input class="input" name="password" type="password" autocomplete="current-password" required></label>
-        <div class="err"></div>
+        <div class="err" role="alert"></div>
         <button class="btn" type="submit">เข้าสู่ระบบ</button>
         <div class="lang-switch">${langLinks()}</div>
       </form>

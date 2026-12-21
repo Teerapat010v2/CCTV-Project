@@ -1,4 +1,40 @@
 'use strict';
+/* ------------------------------------------------------------ one customer site, seen from the central server */
+// Which cameras are up. No video and no settings: the customer's server only answers status calls from the hub.
+async function renderSiteStatus() {
+  const site = currentSite();
+  const siteId = state.siteId;
+  setTitle(site ? site.name : 'พื้นที่', `<a class="pill" href="${state.me.role === 'admin' ? '#/overview' : '#/live'}">${ICON.prev} ทุกพื้นที่</a>`);
+  const view = $('#view');
+  view.innerHTML = '<div class="empty-state" data-site-status>กำลังโหลด…</div>';
+  const isOff = c => c.online === false || c.problem === 'offline';
+  const rank = c => (isOff(c) ? 1 : c.problem ? 0 : c.online === true ? 3 : 2); // a real problem first, then offline
+  const stateText = c => (isOff(c) ? 'ออฟไลน์' : c.problem ? 'มีปัญหา: ' + (PROBLEM_TEXT[c.problem] || c.problem) : dotText(c.online));
+  const draw = async () => {
+    await loadSites().catch(() => {});
+    const cur = currentSite();
+    const down = !!cur && cur.online === false; // the last check said down: show that at once, the ask below may still prove it wrong
+    if (down && view.querySelector('[data-site-status]')) view.innerHTML = '<div class="empty-state" data-site-status>ออฟไลน์ — ศูนย์กลางติดต่อเซิร์ฟเวอร์ของพื้นที่นี้ไม่ได้ จึงไม่ทราบสถานะกล้อง</div>';
+    let cams;
+    try { cams = await api(`${siteBase(siteId)}/api/cameras`); } catch (e) {
+      if (!down && view.querySelector('[data-site-status]')) view.innerHTML = `<div class="empty-state" data-site-status>${esc(e.message)}</div>`;
+      return;
+    }
+    if (!view.querySelector('[data-site-status]')) return; // the user moved to another page meanwhile
+    const on = cams.filter(c => c.online === true).length;
+    const bad = cams.filter(c => isOff(c) || c.problem).length;
+    const rows = [...cams].sort((a, b) => rank(a) - rank(b) || String(a.name).localeCompare(String(b.name)));
+    view.innerHTML = `<div data-site-status>
+      <div class="section"><div class="muted"><span>กล้อง ${cams.length} ตัว · ออนไลน์ ${on}</span>${bad ? ` · <b style="color:var(--bad)">ต้องตรวจ ${bad}</b>` : ''}</div>
+        <div class="muted">ดูได้เฉพาะสถานะ ไม่มีภาพจากกล้องและการตั้งค่าของลูกค้า</div></div>
+      <div class="list">${rows.map(c => `<div class="item">${statusDot(c.online, c.problem)}
+        <span class="main"><div class="name">${esc(c.name)}</div>
+          <div class="meta">${esc(stateText(c))}</div></span></div>`).join('') || '<div class="empty-state">ยังไม่มีกล้องในพื้นที่นี้</div>'}</div></div>`;
+  };
+  await draw();
+  timers.push(setInterval(draw, 30000));
+}
+
 /* ------------------------------------------------------------ sites (admin) */
 async function renderSites() {
   setTitle('พื้นที่');
@@ -8,7 +44,7 @@ async function renderSites() {
   try { remote = await api('/api/sites/admin'); codes = await api('/api/pair-codes'); } catch (e) { view.innerHTML = `<div class="empty-state">${esc(e.message)}</div>`; return; }
   await loadSites().catch(() => {});
   view.innerHTML = `
-    <div class="section"><h3>เซิร์ฟเวอร์นี้</h3>
+    <div class="section"><h2>เซิร์ฟเวอร์นี้</h2>
       <div class="list">
         <button class="item" data-local>
           <span class="dot on"></span>
@@ -17,11 +53,11 @@ async function renderSites() {
         </button>
       </div>
     </div>
-    ${codes.length ? `<div class="section"><h3>รหัสเชื่อมต่อที่ยังไม่ได้ใช้</h3><div class="list">${codes.map(c => `
+    ${codes.length ? `<div class="section"><h2>รหัสเชื่อมต่อที่ยังไม่ได้ใช้</h2><div class="list">${codes.map(c => `
       <div class="item" style="cursor:default"><span class="main"><div class="name" style="font-family:monospace;letter-spacing:1px">${esc(c.code)}</div>
         <div class="meta">${esc(c.name)} · หมดอายุ ${new Date(c.expires).toLocaleDateString(i18n.locale)}</div></span>
         <button class="pill" data-code-del="${esc(c.code)}">ลบ</button></div>`).join('')}</div></div>` : ''}
-    <div class="section"><h3>พื้นที่ของลูกค้า</h3>
+    <div class="section"><h2>พื้นที่ของลูกค้า</h2>
       ${remote.length ? `<div class="list">${remote.map(s => `
         <button class="item" data-id="${s.id}">
           ${statusDot(s.online)}

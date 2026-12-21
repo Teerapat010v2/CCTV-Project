@@ -13,7 +13,7 @@
     // ---- navigation / shell
     'ดูสด': 'Live View', 'ย้อนหลัง': 'Playback', 'ดูย้อนหลัง': 'Playback', 'เหตุการณ์': 'Events', 'อุปกรณ์': 'Devices', 'พื้นที่': 'Sites',
     'ผู้ใช้': 'Users', 'ตั้งค่า': 'Settings', 'ตามเครื่อง': 'System', 'สว่าง': 'Light', 'มืด': 'Dark',
-    'ในเครือข่าย (LAN)': 'Local network (LAN)', 'ออนไลน์': 'Online', 'มีปัญหา': 'Problem', 'ไม่ทราบสถานะ': 'Unknown status',
+    'ในเครือข่าย (LAN)': 'Local network (LAN)', 'ออนไลน์': 'Online', 'ข้ามไปเนื้อหา': 'Skip to content', 'เมนูหลัก': 'Main menu', 'ดูได้เฉพาะสถานะ ไม่มีภาพจากกล้องและการตั้งค่าของลูกค้า': 'Status only: no camera video or settings of the customer', 'ออฟไลน์ — ศูนย์กลางติดต่อเซิร์ฟเวอร์ของพื้นที่นี้ไม่ได้ จึงไม่ทราบสถานะกล้อง': 'Offline: the central server cannot reach this site, so camera status is unknown', 'มีปัญหา': 'Problem', 'ไม่ทราบสถานะ': 'Unknown status',
     'เชื่อมต่อแบบเข้ารหัส (HTTPS)': 'Secure connection (HTTPS)',
     'ยังไม่เข้ารหัส (HTTP) — ปุ่มพูดต้องใช้ HTTPS': 'Not encrypted (HTTP) — Talk needs HTTPS',
     'เมนูพื้นที่และกล้อง': 'Sites and cameras menu', 'โหมดสี': 'Colour mode', '(กดเพื่อเปลี่ยน)': '(click to change)', 'เปลี่ยนโหมดสี': 'Change colour mode',
@@ -320,6 +320,7 @@
     [/^เชื่อมต่อ (\S+) ไม่ได้ — IP นี้อาจไม่ใช่กล้อง หรือกล้องปิดอยู่ \(ยังไม่บันทึก\)$/, 'Cannot reach $1 — this IP may not be a camera, or the camera is off (not saved)'],
     [/^(\S+) ตอบกลับแต่ไม่ใช่กล้อง \(หาช่องภาพ RTSP ไม่เจอ\) จึงไม่บันทึก$/, '$1 answered but is not a camera (no RTSP stream found), not saved'],
     [/^(\d+) พื้นที่$/, '$1 sites'],
+    [/^ต้องตรวจ (\d+)$/, 'Needs attention: $1'], [/^ต้องตรวจ: (.*)$/, 'Check: $1'], [/^มีปัญหา: (.*)$/, 'Problem: $1'],
     [/^ดิสก์ใช้ (\d+)%$/, 'Disk $1% used'],
     [/^\(ว่าง (\d+) GB\)$/, '($1 GB free)'],
     [/^กล้อง (\d+)\/(\d+) ออนไลน์$/, 'Cameras $1/$2 online'],

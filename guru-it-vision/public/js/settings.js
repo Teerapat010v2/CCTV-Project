@@ -12,21 +12,21 @@ async function renderMe() {
         <button class="pill" data-logout>ออกจากระบบ</button>
       </div>
     </div>
-    <div class="section"><h3>ภาษา</h3>
+    <div class="section"><h2>ภาษา</h2>
       <div class="seg">${[['th', 'ไทย'], ['en', 'English']].map(([k, v]) => `<button data-lang="${k}" class="${i18n.lang === k ? 'on' : ''}">${v}</button>`).join('')}</div>
     </div>
-    <div class="section"><h3>การแสดงผล</h3>
+    <div class="section"><h2>การแสดงผล</h2>
       <div class="seg">${[['auto', 'อัตโนมัติ'], ['light', 'กลางวัน'], ['dark', 'กลางคืน']].map(([k, v]) =>
         `<button data-theme="${k}" class="${theme === k ? 'on' : ''}">${v}</button>`).join('')}</div>
     </div>
-    ${isAdmin ? `<div class="section"><h3>ความปลอดภัย</h3>
+    ${isAdmin ? `<div class="section"><h2>ความปลอดภัย</h2>
       <div class="list"><a class="item" href="#/storage" style="color:inherit;text-decoration:none">
         <span class="main"><div class="name">ฮาร์ดดิสก์และการบันทึก</div><div class="meta">ความจุ, เก็บได้กี่วัน, สถานะการบันทึกของแต่ละกล้อง</div></span>
         <span class="chev">${ICON.chev}</span></a>
       <a class="item" href="#/audit" style="color:inherit;text-decoration:none">
         <span class="main"><div class="name">ประวัติการใช้งาน</div><div class="meta">ใครเข้าระบบ ดูกล้องไหน ดูย้อนหลัง/ดาวน์โหลดอะไร และแก้ไขอะไร เมื่อไหร่</div></span>
         <span class="chev">${ICON.chev}</span></a></div></div>` : ''}
-    <div class="section"><h3>เปลี่ยนรหัสผ่าน</h3>
+    <div class="section"><h2>เปลี่ยนรหัสผ่าน</h2>
       <form class="card" data-pw>
         <label class="field"><span>รหัสผ่านเดิม</span><input class="input" type="password" name="current" autocomplete="current-password"></label>
         <label class="field"><span>รหัสผ่านใหม่</span><input class="input" type="password" name="password" autocomplete="new-password" placeholder="อย่างน้อย 8 ตัว"></label>
@@ -34,7 +34,7 @@ async function renderMe() {
       </form>
     </div>
     ${isAdmin ? `
-    <div class="section"><h3>ระบบ</h3>
+    <div class="section"><h2>ระบบ</h2>
       <form class="card" data-settings>
         <label class="field"><span>ชื่อระบบ (แสดงบนหน้าเว็บและแอป)</span><input class="input" name="appName" value="${esc(state.me.appName)}" maxlength="40"></label>
         <label class="field"><span>ที่อยู่เซิร์ฟเวอร์อัปเดต</span><input class="input" name="updateUrl" value="${esc(state.me.updateUrl || '')}" placeholder="http://192.168.1.10:18080/updates" maxlength="200"></label>
@@ -42,7 +42,7 @@ async function renderMe() {
         <div class="muted" data-health>ระบบสตรีม: กำลังตรวจสอบ…</div>
       </form>
     </div>
-    <div class="section"><h3>แจ้งเตือนเหตุการณ์ AI</h3>
+    <div class="section"><h2>แจ้งเตือนเหตุการณ์ AI</h2>
       <form class="card" data-notify>
         <div class="muted">เมื่อ AI พบสิ่งใหม่ ระบบส่งข้อความไปที่ Telegram (พร้อมภาพ) หรือ LINE (ข้อความอย่างเดียว) ตั้งอย่างน้อยหนึ่งช่องทาง</div>
         <label class="field"><span>Telegram bot token</span><input class="input" name="telegramToken" type="password" autocomplete="off"></label>
@@ -55,8 +55,8 @@ async function renderMe() {
         <div class="muted" data-notify-msg></div>
       </form>
     </div>
-    <div class="section"><h3>เชื่อมต่อบริการ</h3><div class="card" data-hub>กำลังตรวจสอบ…</div></div>
-    <div class="section"><h3>อัปเดตซอฟต์แวร์</h3><div class="card" data-update>กำลังตรวจสอบ…</div></div>` : ''}
+    <div class="section"><h2>เชื่อมต่อบริการ</h2><div class="card" data-hub>กำลังตรวจสอบ…</div></div>
+    <div class="section"><h2>อัปเดตซอฟต์แวร์</h2><div class="card" data-update>กำลังตรวจสอบ…</div></div>` : ''}
     <div class="section muted" style="text-align:center;font-size:13px">${esc(state.me.appName)} · v${esc(state.me.version)}</div>`;
 
   $('[data-logout]', view).onclick = async () => {
@@ -111,9 +111,10 @@ async function renderOverview() {
       const camTxt = r.online ? `<span>กล้อง ${r.camerasOnline}/${r.cameras} ออนไลน์</span>` : (r.lastSeen ? `<span>เห็นล่าสุด</span> ${new Date(r.lastSeen).toLocaleString(i18n.locale)}` : '<span>ออฟไลน์</span>');
       const warn = r.online && (r.camerasOnline < r.cameras || (pct !== null && pct > 90));
       return `<button class="item" data-site="${esc(r.id)}">
-        <span class="dot ${r.online ? (warn ? 'off' : 'on') : 'off'}"></span>
+        ${statusDot(r.online && !warn, false)}
         <span class="main"><div class="name">${esc(r.name)}</div>
-          <div class="meta">${camTxt}${pct !== null ? ` · <span>ดิสก์ใช้ ${pct}%</span> <span>(ว่าง ${gb(r.disk.free)} GB)</span>` : ''}${r.version ? ` · v${esc(r.version)}` : ''}${r.tunnel ? ' · <span>เชื่อมออนไลน์</span>' : ''}</div></span>
+          <div class="meta">${camTxt}${pct !== null ? ` · <span>ดิสก์ใช้ ${pct}%</span> <span>(ว่าง ${gb(r.disk.free)} GB)</span>` : ''}${r.version ? ` · v${esc(r.version)}` : ''}${r.tunnel ? ' · <span>เชื่อมออนไลน์</span>' : ''}</div>
+          ${r.camerasDown && r.camerasDown.length ? `<div class="meta" style="color:var(--bad)">ต้องตรวจ: ${esc(r.camerasDown.slice(0, 4).join(', '))}${r.camerasDown.length > 4 ? ` +${r.camerasDown.length - 4}` : ''}</div>` : ''}</span>
         <span class="chev">${ICON.chev}</span></button>`;
     }).join('')}</div>`;
   view.querySelectorAll('[data-site]').forEach(b => b.onclick = () => { location.hash = '#/live/' + encodeURIComponent(b.dataset.site); });

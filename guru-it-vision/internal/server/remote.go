@@ -327,7 +327,7 @@ func (s *Server) handleUpgrade(w http.ResponseWriter, r *http.Request) error {
 		rejectUpgrade(w, 401)
 		return nil
 	}
-	if !siteAllowed(me, siteID) {
+	if me.Hub || !siteAllowed(me, siteID) { // a hub token never opens video
 		rejectUpgrade(w, 403)
 		return nil
 	}

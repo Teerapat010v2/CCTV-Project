@@ -29,6 +29,7 @@ function renderShell() {
   const theme = localStorage.giv_theme || 'dark';
   $('#root').innerHTML = `
     <div class="shell">
+      <a class="skip-link" href="#view">ข้ามไปเนื้อหา</a>
       <header class="appbar">
         <button class="icon-btn menu-btn" data-act="pane" aria-label="เมนูพื้นที่และกล้อง">${ICON.menu}</button>
         <img class="logo" src="/icon.svg" alt="">
@@ -37,17 +38,17 @@ function renderShell() {
         <button class="icon-btn" data-act="theme" title="โหมดสี: ${THEME_NAME[theme]} (กดเพื่อเปลี่ยน)" aria-label="เปลี่ยนโหมดสี">${ICON.theme}</button>
         <a class="userchip" href="#/me" title="บัญชีของฉัน"><span class="avatar">${esc((state.me.username || '?').slice(0, 1).toUpperCase())}</span><span class="uname">${esc(state.me.username)}</span></a>
       </header>
-      <nav class="nav">
+      <nav class="nav" aria-label="เมนูหลัก">
         ${tabs().map(t => `<a href="#/${t.id}" data-tab="${t.id}" title="${t.label}" aria-label="${t.label}">${t.icon}<span>${t.label}</span></a>`).join('')}
       </nav>
-      <aside class="pane" id="pane">
+      <aside class="pane" id="pane" aria-label="พื้นที่และกล้อง">
         <div class="pane-head"><b>พื้นที่และกล้อง</b></div>
         <div class="pane-search"><input class="input" id="tree-q" type="search" placeholder="ค้นหากล้อง…" autocomplete="off"></div>
         <div class="tree" id="tree"></div>
       </aside>
       <section class="main">
         <div class="cmdbar"><h1 id="title"></h1><div id="top-actions"></div></div>
-        <main class="view" id="view"></main>
+        <main class="view" id="view" tabindex="-1"></main>
       </section>
       <footer class="statusbar" id="status"></footer>
       <div class="scrim" data-act="pane-close"></div>
@@ -63,6 +64,7 @@ function renderShell() {
     else shell.classList.toggle('pane-open');
   };
   $('[data-act="pane-close"]').onclick = closePane;
+  $('.skip-link').onclick = e => { e.preventDefault(); $('#view').focus(); };
   $('#pane').addEventListener('click', e => { if (e.target.closest('a')) closePane(); });
   $('[data-act="theme"]').onclick = e => {
     const next = THEME_NEXT[localStorage.giv_theme || 'dark'];
@@ -145,6 +147,7 @@ function syncPane() {
 
 function setTitle(text, actions = '') {
   $('#title').textContent = text;
+  document.title = (text ? i18n.tr(text) + ' · ' : '') + (state.me ? state.me.appName : 'Guru IT Vision');
   $('#top-actions').innerHTML = actions;
 }
 
@@ -164,8 +167,14 @@ function routeInner() {
   const [, page = 'live', arg] = (location.hash || '#/live').split('/');
   const allowed = tabs().map(t => t.id);
   const tab = page === 'view' ? 'live' : (page === 'audit' || page === 'storage') ? 'me' : (allowed.includes(page) ? page : 'live');
-  document.querySelectorAll('.nav a').forEach(a => a.classList.toggle('on', a.dataset.tab === tab));
+  document.querySelectorAll('.nav a').forEach(a => {
+    const here = a.dataset.tab === tab;
+    a.classList.toggle('on', here);
+    if (here) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+  });
   $('#view').innerHTML = '';
+  // a customer's site is seen as status only: its server refuses video, recordings and settings from the hub
+  if (state.siteId !== 'local' && (page === 'view' || tab === 'playback' || tab === 'events' || tab === 'devices')) return renderSiteStatus();
   if (page === 'view' && arg) return renderLive().then(() => openSingle(decodeURIComponent(arg)));
   if (page === 'live' && arg) {
     state.siteId = decodeURIComponent(arg);
