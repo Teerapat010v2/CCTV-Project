@@ -206,8 +206,8 @@ func PairHub(ctx context.Context, hubURL string, code any) (base, name, token st
 	}
 	name = store.Str(j, "name")
 	patch := store.Obj{"hub": store.Obj{"url": base, "name": name}}
-	// Updates come from the hub unless the admin already chose a source (settings or GIV_UPDATE_URL).
-	if store.Str(store.Settings(), "updateUrl") == "" && getenv("GIV_UPDATE_URL") == "" {
+	// Updates come from the hub unless this copy has its own source (built in, settings or GIV_UPDATE_URL).
+	if hub.DefaultUpdateURL == "" && store.Str(store.Settings(), "updateUrl") == "" && getenv("GIV_UPDATE_URL") == "" {
 		patch["updateUrl"] = base + "/updates"
 	}
 	store.SetSettings(patch)

@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Ship an update in one command: build, sign, and (optionally) upload to the central server.
-#   GIV_UPDATE_URL=https://hub.example.com/updates PUBLISH_TO=user@host:/path/to/releases/ bash tools/publish.sh 0.2.0 "what changed"
-# Without PUBLISH_TO the signed files stay in dist/release/ for you to upload to the hub's releases folder.
+#   bash tools/publish.sh 0.2.0 "what changed"
+# then attach everything in dist/release/ to a new GitHub release tagged v0.2.0 (not a pre-release): installed copies
+# read the latest release. Own server instead: GIV_UPDATE_URL=https://hub/updates PUBLISH_TO=user@host:/path/releases/
 # Needs release-keys/update-private.pem (not in git: keep a backup, or installed copies refuse the update).
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
@@ -12,5 +13,6 @@ if [[ -n "${PUBLISH_TO:-}" ]]; then
   scp dist/release/* "$PUBLISH_TO"
   echo "Uploaded to $PUBLISH_TO"
 else
-  echo "Upload everything in dist/release/ to the hub's releases folder."
+  echo "Attach every file in dist/release/ to a new release, then publish it:"
+  echo "  https://github.com/Teerapat010v2/CCTV-Project/releases/new?tag=v$VERSION"
 fi

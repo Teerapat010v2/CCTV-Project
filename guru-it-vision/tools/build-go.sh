@@ -5,8 +5,10 @@
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 VERSION="${1:-$(sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' package.json | head -n1)}"
-# GIV_UPDATE_URL=https://your-hub/updates bakes the update server in, so customers never type it
-LDFLAGS="-s -w -X giv/internal/server.Version=$VERSION -X giv/internal/hub.Version=$VERSION -X giv/internal/hub.DefaultUpdateURL=${GIV_UPDATE_URL:-}"
+# The update source is built in, so customers never type it: by default the latest GitHub release of this repository.
+# GIV_UPDATE_URL=https://your-hub/updates uses your own server instead.
+UPDATE_URL="${GIV_UPDATE_URL:-https://github.com/Teerapat010v2/CCTV-Project/releases/latest/download}"
+LDFLAGS="-s -w -X giv/internal/server.Version=$VERSION -X giv/internal/hub.Version=$VERSION -X giv/internal/hub.DefaultUpdateURL=$UPDATE_URL"
 for t in linux/amd64 linux/arm64 windows/amd64; do
   os="${t%/*}"; arch="${t#*/}"; out="giv-$os-$arch"; [[ $os == windows ]] && out="$out.exe"
   echo "==> $out ($VERSION)"
