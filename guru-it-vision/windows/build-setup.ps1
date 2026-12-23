@@ -18,6 +18,8 @@ foreach ($f in 'LICENSE', 'THIRD_PARTY_NOTICES.md') { Copy-Item (Join-Path $root
 $goExe = Join-Path $root 'giv-windows-amd64.exe' # from: bash tools/build-go.sh
 if (Test-Path $goExe) {
   Copy-Item $goExe $stage
+  $appExe = Join-Path $root 'guruview-windows-amd64.exe' # the desktop window; without it the shortcut opens Edge in app mode
+  if (Test-Path $appExe) { Copy-Item $appExe $stage }
   New-Item -ItemType Directory -Force -Path (Join-Path $stage 'ai') | Out-Null
   Copy-Item (Join-Path $root 'ai\helper.js') (Join-Path $stage 'ai') # the AI runs in a Node helper
 } else {

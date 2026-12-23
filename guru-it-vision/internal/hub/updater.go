@@ -36,6 +36,20 @@ var publicKeyPEM string
 // Version is the running version; set it at build time (-ldflags "-X giv/internal/hub.Version=1.2.3").
 var Version = "0.1.0"
 
+// DefaultUpdateURL is the update server built into this copy, so customers type nothing
+// (-ldflags "-X giv/internal/hub.DefaultUpdateURL=https://hub.example.com/updates"). Settings and GIV_UPDATE_URL win over it.
+var DefaultUpdateURL = ""
+
+// pickSource returns the first non-blank of the admin's setting, the environment and the built-in address.
+func pickSource(setting, env, builtin string) string {
+	for _, s := range []string{setting, env, builtin} {
+		if strings.TrimSpace(s) != "" {
+			return s
+		}
+	}
+	return ""
+}
+
 // PublicKey is the Ed25519 key every update must be signed with. It defaults to the embedded
 // update-public.pem; tests replace it.
 var PublicKey ed25519.PublicKey
@@ -239,10 +253,7 @@ func (u *Updater) source() string {
 	if u.SourceFn != nil {
 		s = u.SourceFn()
 	} else {
-		s = store.Str(store.Settings(), "updateUrl")
-		if strings.TrimSpace(s) == "" {
-			s = os.Getenv("GIV_UPDATE_URL")
-		}
+		s = pickSource(store.Str(store.Settings(), "updateUrl"), os.Getenv("GIV_UPDATE_URL"), DefaultUpdateURL)
 	}
 	return strings.TrimRight(strings.TrimSpace(s), "/")
 }

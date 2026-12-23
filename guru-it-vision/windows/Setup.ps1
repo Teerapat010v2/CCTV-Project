@@ -88,7 +88,14 @@ Add-Label 'ที่อยู่' 20 ($y + 30) 60 | Out-Null
 $tHub = Add-Text 80 ($y + 28) 270 ''
 Add-Label 'รหัส' 365 ($y + 30) 45 | Out-Null
 $tCode = Add-Text 410 ($y + 28) 170 ''
-$y += 68
+$cView = New-Object System.Windows.Forms.CheckBox
+$cView.Text = 'ให้ลูกค้าดูภาพจากข้างนอกผ่านเซิร์ฟเวอร์กลางได้ (ลูกค้าต้องยินยอม)'
+$cView.Location = New-Object System.Drawing.Point(20, ($y + 58)); $cView.Size = New-Object System.Drawing.Size(560, 26)
+$form.Controls.Add($cView)
+Add-Label 'หรือดูจากข้างนอกด้วยโดเมนของเครื่องนี้เอง (ต้องชี้ DNS และ forward พอร์ต 80/443 ที่เราเตอร์)' 20 ($y + 90) 560 | Out-Null
+Add-Label 'โดเมน' 20 ($y + 118) 60 | Out-Null
+$tDomain = Add-Text 80 ($y + 116) 500 ''
+$y += 154
 
 function Add-Check($text, $checked = $true) {
   $c = New-Object System.Windows.Forms.CheckBox
@@ -100,21 +107,26 @@ $cAi = Add-Check 'ติดตั้ง AI ตรวจจับคน / รถ 
 $cFw = Add-Check 'เปิดไฟร์วอลล์ให้เครื่องอื่นในเครือข่ายเข้าได้ (เฉพาะ Private / Domain)'
 $y += 6
 
+# Progress, log and the button live in a footer that stays on screen; only the fields above scroll on small screens.
+$body = New-Object System.Windows.Forms.Panel
+$body.Dock = 'Fill'; $body.AutoScroll = $true
+foreach ($c in @($form.Controls)) { $body.Controls.Add($c) }
+$foot = New-Object System.Windows.Forms.Panel
+$foot.Dock = 'Bottom'; $foot.Height = 128
 $bar = New-Object System.Windows.Forms.ProgressBar
-$bar.Location = New-Object System.Drawing.Point(20, $y); $bar.Size = New-Object System.Drawing.Size(560, 10); $bar.Style = 'Marquee'; $bar.Visible = $false
-$form.Controls.Add($bar)
+$bar.Location = New-Object System.Drawing.Point(20, 4); $bar.Size = New-Object System.Drawing.Size(560, 10); $bar.Style = 'Marquee'; $bar.Visible = $false
 $log = New-Object System.Windows.Forms.TextBox
 $log.Multiline = $true; $log.ReadOnly = $true; $log.ScrollBars = 'Vertical'; $log.Font = New-Object System.Drawing.Font('Consolas', 9)
-$log.Location = New-Object System.Drawing.Point(20, ($y + 16)); $log.Size = New-Object System.Drawing.Size(560, 90)
-$form.Controls.Add($log)
-$y += 116
-
+$log.Location = New-Object System.Drawing.Point(20, 20); $log.Size = New-Object System.Drawing.Size(560, 54)
 $go = New-Object System.Windows.Forms.Button
 $go.Text = if ($upgrade) { 'อัปเกรด' } else { 'ติดตั้ง' }
-$go.Location = New-Object System.Drawing.Point(400, $y); $go.Size = New-Object System.Drawing.Size(180, 38)
+$go.Location = New-Object System.Drawing.Point(400, 82); $go.Size = New-Object System.Drawing.Size(180, 38)
 $go.BackColor = [System.Drawing.Color]::FromArgb(6, 104, 211); $go.ForeColor = [System.Drawing.Color]::White; $go.FlatStyle = 'Flat'
-$form.Controls.Add($go)
-$form.ClientSize = New-Object System.Drawing.Size(600, ($y + 58))
+$foot.Controls.AddRange(@($bar, $log, $go))
+$form.Controls.Add($body); $form.Controls.Add($foot) # this order: the footer docks first, the fields fill the rest
+$full = $y + $foot.Height
+$maxH = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea.Height - 50
+$form.ClientSize = New-Object System.Drawing.Size($(if ($full -gt $maxH) { 620 } else { 600 }), [Math]::Min($full, $maxH))
 
 $script:proc = $null
 $logFile = Join-Path ([IO.Path]::GetTempPath()) 'giv-setup.log'
@@ -143,7 +155,10 @@ $timer.Add_Tick({
 $go.Add_Click({
   if ($go.Tag -eq 'open') {
     $port = if ($tPort) { $tPort.Text } else { (Get-Content $existing -Raw | ConvertFrom-Json).webPort }
-    Start-Process "http://localhost:$port"; $form.Close(); return
+    # open the app window the installer made (Edge/Chrome --app), not a browser tab
+    $lnk = Join-Path ([Environment]::GetFolderPath('CommonDesktopDirectory')) 'GuruView.lnk'
+    if (Test-Path $lnk) { Start-Process $lnk } else { Start-Process "http://localhost:$port" }
+    $form.Close(); return
   }
   if (-not $upgrade) {
     if ($tUser.Text -notmatch '^[A-Za-z0-9._-]{3,32}$') { [System.Windows.Forms.MessageBox]::Show('ชื่อผู้ใช้ใช้ได้เฉพาะ a-z 0-9 . _ - ยาว 3-32 ตัว'); return }
@@ -152,11 +167,16 @@ $go.Add_Click({
     if ($tPort.Text -notmatch '^\d{2,5}$') { [System.Windows.Forms.MessageBox]::Show('พอร์ตไม่ถูกต้อง'); return }
   }
   if (($tHub.Text.Trim() -ne '') -ne ($tCode.Text.Trim() -ne '')) { [System.Windows.Forms.MessageBox]::Show('ถ้าจะเชื่อมต่อเซิร์ฟเวอร์กลาง ต้องกรอกทั้งที่อยู่และรหัส'); return }
+  if ($cView.Checked -and $tHub.Text.Trim() -eq '') { [System.Windows.Forms.MessageBox]::Show('การดูภาพผ่านเซิร์ฟเวอร์กลาง ต้องกรอกที่อยู่และรหัสก่อน'); return }
+  $domain = $tDomain.Text.Trim()
+  if ($domain -and $domain -notmatch '^[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?\.[A-Za-z]{2,}$') { [System.Windows.Forms.MessageBox]::Show('โดเมนไม่ถูกต้อง ใส่เฉพาะชื่อ เช่น cctv.example.com'); return }
   $go.Enabled = $false; $bar.Visible = $true; $log.Text = ''
   $yn = { param($c) if ($c.Checked) { 'yes' } else { 'no' } }
   $argList = @('-InstallDir', "'$($tInstall.Text)'", '-RecordingsDir', "'$($tRec.Text)'",
     '-Ffmpeg', (& $yn $cFfmpeg), '-Ai', (& $yn $cAi), '-Firewall', (& $yn $cFw))
   if ($tHub.Text.Trim() -ne '') { $argList += @('-HubUrl', "'$($tHub.Text.Trim() -replace "'", '')'", '-PairCode', "'$($tCode.Text.Trim() -replace "'", '')'") }
+  if ($cView.Checked) { $argList += '-HubView' }
+  if ($domain) { $argList += @('-Domain', "'$domain'") }
   if (-not $upgrade) { $argList += @('-WebPort', $tPort.Text, '-AdminUser', "'$($tUser.Text)'"); $env:GIV_SETUP_ADMIN_PASS = $tPass.Text }
   $cmd = "[Console]::OutputEncoding=[Text.Encoding]::UTF8; & '$(Join-Path $here 'install.ps1')' $($argList -join ' ') -NoRegistry:`$false; exit `$LASTEXITCODE"
   $script:proc = Start-Process powershell.exe -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', $cmd) `

@@ -104,13 +104,17 @@ func cli(args []string) int {
 		fmt.Printf("%s user %q (%s)\n", verb, username, role)
 		return 0
 	case "connect":
-		// Join a central server: giv connect <https://hub.example.com> <pairing code>. Restart the service afterwards.
+		// Join a central server: giv connect <https://hub.example.com> <pairing code> [--allow-view]. Restart the service afterwards.
+		// --allow-view is the customer saying yes to watching video through the hub (same switch as the settings page).
 		if len(args) < 3 {
 			break
 		}
 		_, name, _, err := server.PairHub(context.Background(), args[1], args[2])
 		if err != nil {
 			return fail(err)
+		}
+		if len(args) > 3 && args[3] == "--allow-view" {
+			store.SetSettings(store.Obj{"hubView": true})
 		}
 		fmt.Printf("connected to %s\n", name)
 		return 0

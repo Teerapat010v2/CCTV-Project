@@ -298,3 +298,13 @@ func writeManifest(t *testing.T, e *env, m *Manifest) {
 		t.Fatal(err)
 	}
 }
+
+func TestPickSource(t *testing.T) {
+	for _, c := range []struct{ set, env, built, want string }{
+		{"a", "b", "c", "a"}, {"  ", "b", "c", "b"}, {"", "", "c", "c"}, {"", "", "", ""},
+	} {
+		if got := pickSource(c.set, c.env, c.built); got != c.want {
+			t.Errorf("pickSource(%q,%q,%q) = %q, want %q", c.set, c.env, c.built, got, c.want)
+		}
+	}
+}

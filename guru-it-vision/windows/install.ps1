@@ -24,6 +24,8 @@ param(
   [string]$AdminUser = '',
   [string]$HubUrl = '',    # join a central server during install (Go build): -HubUrl https://cctv.example.com -PairCode ABCD-1234
   [string]$PairCode = '',
+  [switch]$HubView,        # let the customer's accounts watch video through the central server
+  [string]$Domain = '',    # this server's own domain: turns on HTTPS for viewing from outside (DNS + ports 80/443 forwarded)
   [switch]$NoRegistry,
   [switch]$UpdateRuntime
 )
@@ -62,6 +64,7 @@ if ([Environment]::OSVersion.Version.Build -lt 14393) { Die 'ต้องเป�
 $goExe = $null
 foreach ($c in @((Join-Path $here 'giv-windows-amd64.exe'), (Join-Path $here '..\giv-windows-amd64.exe'))) { if (Test-Path $c) { $goExe = (Resolve-Path $c).Path; break } }
 $goMode = [bool]$goExe
+$appExe = $null # guruview.exe, the desktop window, when the package carries it
 $src = if ($goMode) { Split-Path $goExe } elseif (Test-Path (Join-Path $here 'server\app.js')) { $here } elseif (Test-Path (Join-Path $here '..\server\app.js')) { (Resolve-Path (Join-Path $here '..')).Path } else { Die "ไม่พบไฟล์แอปข้างตัวติดตั้ง ($here)" }
 
 $upgrade = Test-Path (Join-Path $InstallDir '.installed')
@@ -220,6 +223,9 @@ try {
     # the service runs this copy; LocalService may replace it (signed self-update), so only this folder is writable for it
     Copy-Item $goExe (Join-Path $app 'giv.exe') -Force
     & icacls $app /grant '*S-1-5-19:(OI)(CI)M' | Out-Null
+    foreach ($c in @((Join-Path $here 'guruview-windows-amd64.exe'), (Join-Path $here '..\guruview-windows-amd64.exe'))) {
+      if (Test-Path $c) { $appExe = Join-Path $InstallDir 'guruview.exe'; Copy-Item $c $appExe -Force; break }
+    }
     New-Item -ItemType Directory -Force -Path $aiDir | Out-Null
     $helper = Join-Path $src 'ai\helper.js' # AI runs in a Node helper next to the model
     if (Test-Path $helper) { Copy-Item $helper (Join-Path $aiDir 'helper.js') -Force }
@@ -362,7 +368,8 @@ $dep
   if ($HubUrl -and $PairCode) {
     if ($goMode) {
       Say 'เชื่อมต่อเซิร์ฟเวอร์กลาง'
-      & (Join-Path $bin 'giv.exe') connect $HubUrl $PairCode
+      $view = @(); if ($HubView) { $view = @('--allow-view') }
+      & (Join-Path $bin 'giv.exe') connect $HubUrl $PairCode @view
       if ($LASTEXITCODE -ne 0) { Warn 'เชื่อมต่อเซิร์ฟเวอร์กลางไม่สำเร็จ (รหัสผิดหรือหมดอายุ?) — เชื่อมต่อทีหลังได้ในหน้าตั้งค่า' }
     } else { Warn '-HubUrl/-PairCode ใช้ได้กับ giv-windows-amd64.exe เท่านั้น — เชื่อมต่อในหน้าตั้งค่าแทน' }
   }
@@ -387,7 +394,9 @@ $dep
 
   # ---------------------------------------------------------- shortcuts + Add/Remove Programs
   $url = "http://localhost:$WebPort"
-  try { & (Join-Path $here 'make-shortcut.ps1') -Url $url -AllUsers | Out-Null }
+  $mk = @{ Url = $url; AllUsers = $true; IconDir = $InstallDir }
+  if ($appExe) { $mk.App = $appExe }
+  try { & (Join-Path $here 'make-shortcut.ps1') @mk | Out-Null }
   catch { Write-Warning "สร้างทางลัดบนเดสก์ท็อปไม่สำเร็จ: $($_.Exception.Message) (เปิดเองได้ที่ $url)" }
   if (-not $NoRegistry) {
     $key = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\GuruITVision'
@@ -397,10 +406,22 @@ $dep
       DisplayVersion = $(if ($goMode) { (& (Join-Path $bin 'giv.exe') version | Select-Object -First 1) } else { (Get-Content (Join-Path $app 'package.json') -Raw | ConvertFrom-Json).version })
       UninstallString = "powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$(Join-Path $scripts 'uninstall.ps1')`""
     }
-    $ico = Join-Path $env:ProgramData 'GuruITVision\guru.ico' # made by make-shortcut.ps1
+    $ico = Join-Path $InstallDir 'guru.ico' # made by make-shortcut.ps1
     if (Test-Path $ico) { $props.DisplayIcon = $ico }
     foreach ($k in $props.Keys) { New-ItemProperty -Path $key -Name $k -Value $props[$k] -Force | Out-Null }
     New-ItemProperty -Path $key -Name NoModify -Value 1 -PropertyType DWord -Force | Out-Null
+  }
+
+  # ---------------------------------------------------------- own domain (optional): viewing from outside without a central server
+  if ($Domain) {
+    $busy = @(Get-NetTCPConnection -State Listen -LocalPort 80, 443 -ErrorAction SilentlyContinue | Where-Object { (Get-Process -Id $_.OwningProcess -ErrorAction SilentlyContinue).ProcessName -ne 'caddy' })
+    if ($busy) { Warn "พอร์ต 80/443 มีโปรแกรมอื่นใช้อยู่ (เช่น IIS) จึงยังไม่เปิดใช้โดเมน ปิดโปรแกรมนั้นแล้วรัน enable-https.ps1 -Domain $Domain" }
+    else {
+      try { & (Join-Path $scripts 'enable-https.ps1') -Domain $Domain }
+      catch { Warn "เปิด HTTPS ไม่สำเร็จ: $($_.Exception.Message)" }
+      if ((Get-Service 'guru-it-vision-https' -ErrorAction SilentlyContinue).Status -ne 'Running') { Warn "HTTPS ยังไม่ทำงาน ลองใหม่ด้วย enable-https.ps1 -Domain $Domain" }
+      $global:LASTEXITCODE = 0 # the app itself is installed: a failed HTTPS step must not report the whole setup as failed
+    }
   }
 
   Start-Sleep -Seconds 2

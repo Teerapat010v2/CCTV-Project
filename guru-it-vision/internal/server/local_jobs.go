@@ -107,7 +107,7 @@ func (s *Server) startBackground() {
 	go s.checkAll()
 	s.resync()
 	autoCheck := func() {
-		if store.Str(store.Settings(), "updateUrl") != "" || getenv("GIV_UPDATE_URL") != "" {
+		if store.Str(store.Settings(), "updateUrl") != "" || getenv("GIV_UPDATE_URL") != "" || hub.DefaultUpdateURL != "" {
 			hub.Check()
 		}
 	}
