@@ -102,6 +102,9 @@ function Get-Dep([string]$url, [string]$dest, [string]$sha = '') {
 }
 
 function Stop-AppServices {
+  # the open desktop window holds guruview.exe, so it cannot be replaced until closed
+  $window = Get-Process -Name guruview -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq (Join-Path $InstallDir 'guruview.exe') }
+  if ($window) { $window | Stop-Process -Force; $window | Wait-Process -Timeout 10 -ErrorAction SilentlyContinue }
   foreach ($s in @("$AppId", "$AppId-go2rtc", "$AppId-https")) {
     $svc = Get-Service -Name $s -ErrorAction SilentlyContinue
     if ($svc -and $svc.Status -ne 'Stopped') { Stop-Service -Name $s -Force -ErrorAction SilentlyContinue }

@@ -14,6 +14,7 @@ if (-not $Yes) {
   $a = Read-Host "ถอนการติดตั้ง GuruView จาก $($c.installDir) ? พิมพ์ yes เพื่อยืนยัน"
   if ($a -ne 'yes') { Write-Host 'ยกเลิก'; exit 0 }
 }
+Get-Process -Name guruview -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq (Join-Path $c.installDir 'guruview.exe') } | Stop-Process -Force
 foreach ($s in @('guru-it-vision-updater', 'guru-it-vision-https', 'guru-it-vision', 'guru-it-vision-go2rtc')) {
   $exe = Join-Path $c.installDir "bin\$s.exe"
   if (Get-Service -Name $s -ErrorAction SilentlyContinue) {
