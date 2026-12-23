@@ -39,6 +39,14 @@ GO_MODE=0
 UPGRADE=0
 [[ -f "$INSTALL_DIR/.installed" ]] && UPGRADE=1
 
+# a new install needs the seller's key; an upgrade does not. Checked before anything is changed.
+if [[ $UPGRADE -eq 0 && $GO_MODE -eq 1 ]]; then
+  [[ -x "$GIV_BIN" ]] || chmod +x "$GIV_BIN"
+  KEY="${LICENSE_KEY:-}"
+  [[ -n "$KEY" ]] || read -rp "รหัสติดตั้ง: " KEY || true
+  "$GIV_BIN" check-key "$KEY" >/dev/null || die "รหัสติดตั้งไม่ถูกต้องหรือหมดอายุ — ติดต่อผู้ขายเพื่อขอรหัส (หรือ: sudo LICENSE_KEY=... bash install.sh)"
+fi
+
 port_busy() { ss -Hltn "sport = :$1" | grep -q . || ss -Hlun "sport = :$1" | grep -q .; }
 
 RTSP_PORT_DEFAULT="${RTSP_PORT:-18554}"
@@ -322,6 +330,8 @@ fi
 # ---------------------------------------------------------------- first admin
 if [[ $GO_MODE -eq 1 ]]; then CLI=("$INSTALL_DIR/bin/giv"); else CLI=("$NODE" "$INSTALL_DIR/app/server/cli.js"); fi
 run_cli() { runuser -u "$APP_USER" -- env GIV_DATA_DIR="$INSTALL_DIR/data" "${CLI[@]}" "$@"; }
+
+[[ -n "${KEY:-}" ]] && run_cli set-key "$KEY" >/dev/null # kept so the program knows its end date
 
 if [[ -z "$(run_cli list-users)" ]]; then
   say "ตั้งบัญชีผู้ดูแลระบบ (Admin) สำหรับเข้าหน้าเว็บ"

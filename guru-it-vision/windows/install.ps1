@@ -26,6 +26,7 @@ param(
   [string]$PairCode = '',
   [switch]$HubView,        # let the customer's accounts watch video through the central server
   [string]$Domain = '',    # this server's own domain: turns on HTTPS for viewing from outside (DNS + ports 80/443 forwarded)
+  [string]$LicenseKey = '', # install key from the seller (or env GIV_LICENSE_KEY); new installs only
   [switch]$NoRegistry,
   [switch]$UpdateRuntime
 )
@@ -63,6 +64,14 @@ if ([Environment]::OSVersion.Version.Build -lt 14393) { Die 'ต้องเป�
 # Go build (giv-windows-amd64.exe from tools/build-go.sh) next to this script: install the single binary. Otherwise the Node app.
 $goExe = $null
 foreach ($c in @((Join-Path $here 'giv-windows-amd64.exe'), (Join-Path $here '..\giv-windows-amd64.exe'))) { if (Test-Path $c) { $goExe = (Resolve-Path $c).Path; break } }
+# a new install needs the seller's key; an upgrade of an installed copy does not. Checked before anything is changed.
+if ($goExe -and -not (Test-Path (Join-Path $InstallDir '.installed'))) { # written last: a retry after a failure is still new
+  if (-not $LicenseKey) { $LicenseKey = $env:GIV_LICENSE_KEY }
+  if (-not $LicenseKey) { $LicenseKey = Read-Host 'รหัสติดตั้ง' }
+  # 'Continue' here: under 'Stop' PowerShell 5.1 turns the message a wrong key prints into a crash
+  & { $ErrorActionPreference = 'Continue'; & $goExe check-key ($LicenseKey -replace '\s', '') 2>&1 | Out-Null }
+  if ($LASTEXITCODE -ne 0) { Die 'รหัสติดตั้งไม่ถูกต้องหรือหมดอายุ — ติดต่อผู้ขายเพื่อขอรหัส' }
+}
 $goMode = [bool]$goExe
 $appExe = $null # guruview.exe, the desktop window, when the package carries it
 $src = if ($goMode) { Split-Path $goExe } elseif (Test-Path (Join-Path $here 'server\app.js')) { $here } elseif (Test-Path (Join-Path $here '..\server\app.js')) { (Resolve-Path (Join-Path $here '..')).Path } else { Die "ไม่พบไฟล์แอปข้างตัวติดตั้ง ($here)" }
@@ -347,6 +356,10 @@ $dep
   $cli = Join-Path $app 'server\cli.js'
   $cliExe = if ($goMode) { Join-Path $bin 'giv.exe' } else { $node }
   $cliPre = if ($goMode) { @() } else { @($cli) }
+  if ($goMode -and $LicenseKey) {
+    & $cliExe set-key ($LicenseKey -replace '\s', '') | Out-Null # kept so the program knows its end date
+    if ($LASTEXITCODE -ne 0) { throw 'บันทึกรหัสติดตั้งไม่สำเร็จ' }
+  }
   $users = (& $cliExe @cliPre list-users)
   if (-not $users) {
     Say 'ตั้งบัญชีผู้ดูแลระบบ (Admin) สำหรับเข้าหน้าเว็บ'

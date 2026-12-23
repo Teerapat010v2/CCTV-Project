@@ -289,6 +289,14 @@ func (s *Server) api(w http.ResponseWriter, r *http.Request, p string, q url.Val
 	}
 	who := store.Obj{"user": me.Username, "ip": s.clientIP(r)}
 
+	if p == "/api/license" && m == "PUT" {
+		return s.putLicense(w, r, me)
+	}
+	// a key that has run out: only who-am-I (the page needs it to ask for a new key) and, for the hub, camera status
+	if licenseExpired() && p != "/api/me" && !(me.Hub && statusGET(p)) {
+		return fail(402, "รหัสใช้งานหมดอายุ")
+	}
+
 	// this server's cameras (also what a hub calls on us)
 	if handled, err := s.localAPI(w, r, p, q, me, who); handled {
 		return err
@@ -301,7 +309,7 @@ func (s *Server) api(w http.ResponseWriter, r *http.Request, p string, q url.Val
 	switch {
 	case p == "/api/me" && m == "GET":
 		st := store.Settings()
-		send(w, 200, store.Obj{"username": me.Username, "role": me.Role, "appName": st["appName"], "siteName": st["siteName"], "version": Version})
+		send(w, 200, store.Obj{"username": me.Username, "role": me.Role, "appName": st["appName"], "siteName": st["siteName"], "version": Version, "license": licenseState()})
 		return nil
 	case p == "/api/me/password" && m == "POST":
 		return s.changeOwnPassword(w, r, me, who)

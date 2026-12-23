@@ -128,6 +128,9 @@ func LocalRanges() []LocalRange {
 			if bits < 24 {
 				bits = 24
 			}
+			if bits > 30 { // a point-to-point or VPN address (/31, /32): nothing to scan
+				continue
+			}
 			mask := ^uint32(0) << (32 - bits)
 			out = append(out, LocalRange{CIDR: intToIP(ipToInt(ip)&mask) + "/" + strconv.Itoa(bits), Self: ip})
 		}

@@ -10,6 +10,7 @@ package main
 import (
 	"bufio"
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"log"
@@ -17,6 +18,7 @@ import (
 	"os/signal"
 	"strings"
 	"syscall"
+	"time"
 
 	"giv/internal/auth"
 	"giv/internal/hub"
@@ -52,6 +54,20 @@ func main() {
 func cli(args []string) int {
 	cmd := args[0]
 	switch cmd {
+	case "check-key", "set-key": // used by the installers: exit 0 for a genuine key still in date; set-key also keeps it
+		key := strings.Join(args[1:], "")
+		l, err := hub.CheckLicense(key)
+		if err == nil && l.Expired(time.Now()) {
+			err = errors.New("รหัสติดตั้งหมดอายุแล้ว")
+		}
+		if err != nil {
+			return fail(err)
+		}
+		if cmd == "set-key" {
+			store.SetSettings(store.Obj{"license": key})
+		}
+		fmt.Println(l.Name)
+		return 0
 	case "list-users":
 		for _, u := range store.Users() {
 			fmt.Printf("%s\t%s\n", store.Str(u, "username"), store.Str(u, "role"))
@@ -130,7 +146,7 @@ func cli(args []string) int {
 		fmt.Println(t)
 		return 0
 	}
-	fmt.Println("usage: set-user <username> [admin|viewer]  (password on stdin) | list-users | hub-token [new] | connect <hub url> <code> | version")
+	fmt.Println("usage: set-user <username> [admin|viewer]  (password on stdin) | list-users | hub-token [new] | connect <hub url> <code> | check-key <key> | set-key <key> | version")
 	return 1
 }
 

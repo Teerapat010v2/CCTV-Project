@@ -59,7 +59,7 @@ document.addEventListener('fullscreenchange', () => { document.body.classList.to
 document.addEventListener('visibilitychange', syncWake);
 window.addEventListener('hashchange', syncWake);
 document.addEventListener('keydown', e => {
-  if (!$('.single') || e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+  if (!$('.single') || isLocked() || e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
   const act = { ArrowLeft: 'prevcam', ArrowRight: 'nextcam', f: 'full', s: 'snap' }[e.key];
   const b = act && $(`.single [data-act="${act}"]`);
   if (b) { e.preventDefault(); b.click(); }
@@ -91,6 +91,8 @@ async function api(path, { method = 'GET', body } = {}) {
     renderLogin();
     throw new Error('กรุณาเข้าสู่ระบบ');
   }
+  // the key ran out while the page was open: swap the screens for the renewal form
+  if (res.status === 402 && state.me && !/^\/s\/(?!local\/)/.test(path)) location.reload(); // another site's 402 is not ours
   if (!res.ok) throw new Error((data && data.error) || `เกิดข้อผิดพลาด (${res.status})`);
   return data;
 }

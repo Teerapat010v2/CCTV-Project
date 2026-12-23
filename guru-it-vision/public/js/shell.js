@@ -48,6 +48,7 @@ function renderShell() {
         <div class="tree" id="tree"></div>
       </aside>
       <section class="main">
+        ${licenseWarning()}
         <div class="cmdbar"><h1 id="title"></h1><div id="top-actions"></div></div>
         <main class="view" id="view" tabindex="-1"></main>
       </section>
@@ -168,7 +169,7 @@ function routeInner() {
   closeSheet();
   $('#layer').innerHTML = '';
   const [, page = 'live', arg] = (location.hash || '#/live').split('/');
-  if (isLocked() && page !== 'live') { location.replace('#/live'); return; } // screen lock: view only
+  if (isLocked() && page !== 'live' && page !== 'view') { location.replace('#/live'); return; } // screen lock: view only
   const allowed = tabs().map(t => t.id);
   const tab = page === 'view' ? 'live' : (page === 'audit' || page === 'storage') ? 'me' : (allowed.includes(page) ? page : 'live');
   document.querySelectorAll('.nav a').forEach(a => {
@@ -220,6 +221,7 @@ async function boot() {
   } catch {
     return;
   }
+  if (state.me.license && state.me.license.expired) return renderExpired();
   try { await loadSites(); } catch { state.sites = []; }
   renderShell();
   route();

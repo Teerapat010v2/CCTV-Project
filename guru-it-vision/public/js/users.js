@@ -16,7 +16,7 @@ async function renderUsers() {
   view.innerHTML = `<div class="list" style="margin-top:8px">${list.map(u => `
       <button class="item" data-u="${esc(u.username)}">
         <span class="main"><div class="name">${esc(u.username)}${u.username === state.me.username ? ' <span class="tag">คุณ</span>' : ''}</div>
-        <div class="meta">${u.role === 'admin' ? ROLE.admin : 'ดูภาพ: ' + esc(siteNames(u.sites))}</div></span>
+        <div class="meta">${u.role === 'admin' ? ROLE.admin : '<span>ดูภาพ</span>: ' + esc(siteNames(u.sites))}</div></span>
         <span class="chev">${ICON.chev}</span>
       </button>`).join('')}</div>
     <button class="fab" aria-label="เพิ่มผู้ใช้">${ICON.plus}</button>`;

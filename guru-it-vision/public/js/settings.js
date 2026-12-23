@@ -27,6 +27,10 @@ async function renderMe() {
       <a class="item" href="#/audit" style="color:inherit;text-decoration:none">
         <span class="main"><div class="name">ประวัติการใช้งาน</div><div class="meta">ใครเข้าระบบ ดูกล้องไหน ดูย้อนหลัง/ดาวน์โหลดอะไร และแก้ไขอะไร เมื่อไหร่</div></span>
         <span class="chev">${ICON.chev}</span></a></div></div>` : ''}
+    ${isAdmin && state.me.license ? `<div class="section"><h2>รหัสใช้งาน</h2>
+      <div class="item" style="cursor:default"><span class="main"><div class="name">${esc(state.me.license.name)}</div>
+        <div class="meta">${state.me.license.expires ? `<span>ใช้ได้ถึงวันที่</span> ${esc(state.me.license.expires)}` : 'ถาวร'}</div></span></div>
+      ${licenseForm()}</div>` : ''}
     <div class="section"><h2>เปลี่ยนรหัสผ่าน</h2>
       <form class="card" data-pw>
         <label class="field"><span>รหัสผ่านเดิม</span><input class="input" type="password" name="current" autocomplete="current-password"></label>
@@ -60,6 +64,7 @@ async function renderMe() {
     <div class="section"><h2>อัปเดตซอฟต์แวร์</h2><div class="card" data-update>กำลังตรวจสอบ…</div></div>` : ''}
     <div class="section muted" style="text-align:center;font-size:13px">${esc(state.me.appName)} · v${esc(state.me.version)}</div>`;
 
+  bindLicenseForm(view);
   $('[data-logout]', view).onclick = async () => {
     await api('/api/logout', { method: 'POST' }).catch(() => {});
     state.me = null;

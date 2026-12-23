@@ -96,6 +96,11 @@ function drawLive() {
     </div>`;
 
   const grid = $('.grid', view);
+  // locked: the cameras on screen share the whole monitor, without empty boxes
+  const cols = Math.ceil(Math.sqrt(visible.length || 1));
+  grid.style.setProperty('--cols', cols);
+  grid.dataset.n = visible.length;
+  grid.style.setProperty('--rows', Math.ceil(visible.length / cols) || 1);
   for (const cam of visible) {
     const t = document.createElement('div');
     t.className = 'tile';

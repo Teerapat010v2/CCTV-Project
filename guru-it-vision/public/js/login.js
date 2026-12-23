@@ -49,3 +49,39 @@ async function renderLogin() {
     }
   };
 }
+
+/* ------------------------------------------------------------ install key */
+function licenseWarning() {
+  const l = state.me.license;
+  if (!l || !l.expires || l.daysLeft > 15) return '';
+  return `<a class="lic-warn" href="#/me"><span>รหัสใช้งานใกล้หมดอายุ ใช้ได้ถึงวันที่</span> <b>${esc(l.expires)}</b></a>`;
+}
+
+function licenseForm() {
+  return `<form class="card" data-license>
+      <label class="field"><span>รหัสใช้งานใหม่ (วางทั้งหมด)</span><input class="input" name="key" autocomplete="off" required></label>
+      <div><button class="btn" type="submit">ใช้รหัสนี้</button></div>
+    </form>`;
+}
+
+function bindLicenseForm(root) {
+  const form = $('[data-license]', root);
+  if (!form) return;
+  form.onsubmit = async e => {
+    e.preventDefault();
+    try {
+      await api('/api/license', { method: 'PUT', body: { key: form.key.value } });
+      location.reload();
+    } catch (err) { toast(err.message); }
+  };
+}
+
+function renderExpired() {
+  clearTimers();
+  document.body.innerHTML = `<div class="lic-lock"><h1>รหัสใช้งานหมดอายุ</h1>
+    <p>การบันทึกภาพยังทำงานต่อ ใส่รหัสใหม่เพื่อกลับมาดูภาพ</p>
+    ${state.me.role === 'admin' ? licenseForm() : '<p>ติดต่อผู้ดูแลระบบเพื่อต่ออายุ</p>'}
+    <button class="pill" data-out>ออกจากระบบ</button></div><div id="toast" role="status" aria-live="polite"></div>`;
+  bindLicenseForm(document.body);
+  $('[data-out]').onclick = async () => { await api('/api/logout', { method: 'POST' }).catch(() => {}); location.reload(); };
+}

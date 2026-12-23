@@ -191,6 +191,7 @@
     'สร้างกุญแจใหม่? เซิร์ฟเวอร์กลางที่ใช้กุญแจเดิมจะเชื่อมต่อไม่ได้จนกว่าจะใส่กุญแจใหม่': 'Create a new key? The central server using the old key cannot connect until you enter the new one.',
     'สร้างกุญแจแล้ว': 'Key created',
     // ---- users
+    'ดูภาพ': 'Can view',
     'ผู้ดูแลระบบ (ทุกพื้นที่)': 'Administrator (all sites)', 'ดูภาพอย่างเดียว': 'View only', 'ยังไม่ได้รับสิทธิ์พื้นที่ใด': 'No site access yet',
     'เพิ่มผู้ใช้': 'Add user', 'สิทธิ์': 'Role', 'ดูภาพได้ที่พื้นที่': 'Can view sites', 'ทุกพื้นที่ (รวมพื้นที่ที่เพิ่มในอนาคต)': 'All sites (including sites added later)',
     'อย่างน้อย 8 ตัว': 'At least 8 characters', 'เลือกพื้นที่ที่ให้ดูได้อย่างน้อย 1 แห่ง': 'Choose at least one site this user may view',
@@ -216,6 +217,7 @@
     'ระบบสตรีม (go2rtc) ไม่ตอบสนอง': 'Streaming engine (go2rtc) is not responding', 'ยังไม่ได้ตรวจสอบ': 'Not checked yet', 'เป็นเวอร์ชันล่าสุดแล้ว': 'You are up to date',
     'มีเวอร์ชันใหม่': 'New version available:', 'กำลังดาวน์โหลดและตรวจสอบไฟล์…': 'Downloading and verifying the file…',
     'กำลังติดตั้ง ระบบจะรีสตาร์ตเองสักครู่…': 'Installing — the system will restart by itself in a moment…',
+    'รหัสใช้งาน': 'Licence', 'รหัสใช้งานใกล้หมดอายุ ใช้ได้ถึงวันที่': 'Licence ends soon, valid until', 'ใช้ได้ถึงวันที่': 'Valid until', 'ถาวร': 'Permanent', 'รหัสใช้งานใหม่ (วางทั้งหมด)': 'New licence key (paste all of it)', 'ใช้รหัสนี้': 'Use this key', 'รหัสใช้งานหมดอายุ': 'The licence has expired', 'การบันทึกภาพยังทำงานต่อ ใส่รหัสใหม่เพื่อกลับมาดูภาพ': 'Recording continues. Enter a new key to view the cameras again.', 'ติดต่อผู้ดูแลระบบเพื่อต่ออายุ': 'Ask your administrator to renew it', 'รหัสติดตั้งไม่ถูกต้อง': 'That key is not valid', 'รหัสติดตั้งหมดอายุแล้ว': 'That key has already expired',
     'เวอร์ชันที่ใช้อยู่': 'Current version', 'ตรวจสอบอัปเดต': 'Check for updates', 'อัปเดตตอนนี้': 'Update now', 'ตรวจล่าสุด': 'Last checked', 'อัปเดตอัตโนมัติ (ตอนเปิดโปรแกรม และทุกคืนราวตี 3)': 'Update automatically (at start and every night around 3 a.m.)',
     'เครื่องนี้ไม่ได้ติดตั้งด้วยตัวติดตั้ง จึงอัปเดตเองไม่ได้ — ติดตั้งเวอร์ชันใหม่ทับด้วยตัวติดตั้งแทน': 'This machine was not set up with the installer, so it cannot update itself — install the new version over it with the installer instead',
     // ---- misc / common

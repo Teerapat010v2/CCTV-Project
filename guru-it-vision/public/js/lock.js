@@ -63,6 +63,16 @@ function savePin(pin) {
 function syncLock() {
   const on = isLocked();
   document.body.classList.toggle('locked', on);
+  // the only control on a locked screen; every other bar is hidden by CSS
+  let u = $('.unlock-btn');
+  if (on && !u) {
+    u = document.createElement('button');
+    u.className = 'unlock-btn';
+    u.type = 'button';
+    u.textContent = 'ปลดล็อก';
+    u.onclick = unlockSheet;
+    document.body.append(u);
+  } else if (!on && u) u.remove();
   const b = $('[data-act="lock"]');
   if (b) {
     const t = i18n.tr(on ? 'ปลดล็อกหน้าจอ' : 'ล็อกหน้าจอ');
@@ -76,13 +86,18 @@ function lockNow() {
   localStorage.giv_lock = '1';
   closeSheet();
   syncLock();
-  if (!/^#\/live(\/|$)/.test(location.hash)) location.hash = '#/live';
+  if (!/^#\/(live|view)(\/|$)/.test(location.hash)) location.hash = '#/live'; // stay on the camera being watched
+  // fill the whole monitor (a page reload cannot do this by itself; the bars stay hidden either way)
+  if (!document.fullscreenElement && document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().then(() => { lockWentFull = true; }).catch(() => {});
 }
+let lockWentFull = false;
 
 function unlock() {
   delete localStorage.giv_lock;
   closeSheet();
   syncLock();
+  if (lockWentFull && document.fullscreenElement) document.exitFullscreen(); // back the way it was
+  lockWentFull = false;
   toast('ปลดล็อกหน้าจอแล้ว');
 }
 

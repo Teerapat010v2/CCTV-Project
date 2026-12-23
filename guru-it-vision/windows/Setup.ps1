@@ -5,7 +5,10 @@ Add-Type -AssemblyName System.Drawing
 [System.Windows.Forms.Application]::EnableVisualStyles()
 $here = $PSScriptRoot
 $existing = Join-Path $env:ProgramData 'GuruITVision\config\install.json'
-$upgrade = Test-Path $existing
+$upgrade = $false
+if (Test-Path $existing) { # a finished install has the .installed mark; a half-done one does not
+  try { $upgrade = Test-Path (Join-Path (Get-Content -Raw $existing | ConvertFrom-Json).installDir '.installed') } catch { $upgrade = $false }
+}
 
 $font = New-Object System.Drawing.Font('Segoe UI', 10)
 $form = New-Object System.Windows.Forms.Form
@@ -50,6 +53,12 @@ $y = 90
 if ($upgrade) {
   Add-Label 'พบการติดตั้งเดิมในเครื่องนี้ — จะอัปเกรดโดยเก็บผู้ใช้ กล้อง และภาพบันทึกไว้' 20 $y 560 $true ([System.Drawing.Color]::FromArgb(31, 157, 85)) | Out-Null
   $y += 34
+}
+$tKey = $null
+if (-not $upgrade) {
+  Add-Label 'รหัสติดตั้ง (ได้รับจากผู้ขาย วางทั้งหมด)' 20 $y 540 $true | Out-Null
+  $tKey = Add-Text 20 ($y + 26) 560
+  $y += 62
 }
 Add-Label 'โฟลเดอร์ติดตั้งโปรแกรม' 20 $y | Out-Null
 $tInstall = Add-Text 20 ($y + 26) 450 (Join-Path $env:ProgramFiles 'Guru IT Vision')
@@ -161,6 +170,10 @@ $go.Add_Click({
     $form.Close(); return
   }
   if (-not $upgrade) {
+    $key = $tKey.Text -replace '[^A-Za-z0-9._-]', ''
+    if ($key) { & (Join-Path $here 'giv-windows-amd64.exe') check-key $key *> $null }
+    if (-not $key -or $LASTEXITCODE -ne 0) { [System.Windows.Forms.MessageBox]::Show('รหัสติดตั้งไม่ถูกต้องหรือหมดอายุ'); return }
+    $env:GIV_LICENSE_KEY = $key
     if ($tUser.Text -notmatch '^[A-Za-z0-9._-]{3,32}$') { [System.Windows.Forms.MessageBox]::Show('ชื่อผู้ใช้ใช้ได้เฉพาะ a-z 0-9 . _ - ยาว 3-32 ตัว'); return }
     if ($tPass.Text.Length -lt 8) { [System.Windows.Forms.MessageBox]::Show('รหัสผ่านต้องยาวอย่างน้อย 8 ตัว'); return }
     if ($tPass.Text -ne $tPass2.Text) { [System.Windows.Forms.MessageBox]::Show('รหัสผ่านสองช่องไม่ตรงกัน'); return }
@@ -183,6 +196,7 @@ $go.Add_Click({
     -WindowStyle Hidden -PassThru -RedirectStandardOutput $logFile -RedirectStandardError (Join-Path ([IO.Path]::GetTempPath()) 'giv-setup.err')
   $null = $script:proc.Handle # without this, ExitCode stays empty after exit and a good install is reported as failed
   $env:GIV_SETUP_ADMIN_PASS = $null
+  $env:GIV_LICENSE_KEY = $null
   $timer.Start()
 })
 [void]$form.ShowDialog()

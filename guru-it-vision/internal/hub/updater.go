@@ -8,6 +8,7 @@ import (
 	"crypto/ed25519"
 	"crypto/sha256"
 	"crypto/x509"
+	"debug/buildinfo"
 	_ "embed"
 	"encoding/base64"
 	"encoding/hex"
@@ -208,6 +209,7 @@ type Updater struct {
 	manifest  *Manifest
 	errMsg    string
 	checkedAt time.Time
+	noPackage bool // the last Apply could not download the package
 }
 
 // NewUpdater makes an Updater with production defaults.
@@ -399,6 +401,9 @@ func (u *Updater) Apply() (Status, error) {
 		return u.Status(), nil
 	}
 	b, err := u.get(u.source()+"/"+m.File, true)
+	u.mu.Lock()
+	u.noPackage = err != nil
+	u.mu.Unlock()
 	if err != nil {
 		return fail("อัปเดตไม่สำเร็จ: ", err)
 	}
@@ -487,6 +492,9 @@ func (u *Updater) applyPending() Result {
 	if !Newer(ver, cur) {
 		return bad(fmt.Sprintf("เวอร์ชัน %s ไม่ใหม่กว่าที่ใช้อยู่ (%s)", ver, cur))
 	}
+	if otherPlatform(bin, u.goos(), u.goarch()) {
+		return bad("แพ็กเกจนี้สร้างสำหรับเครื่องคนละแบบ")
+	}
 	exe := u.ExePath
 	if exe == "" {
 		if exe, err = os.Executable(); err != nil {
@@ -503,6 +511,20 @@ func (u *Updater) applyPending() Result {
 }
 
 // extractPackage reads the binary and VERSION out of a release tarball; nothing is written to disk.
+// otherPlatform reports a Go program built for a different OS or processor than this one.
+func otherPlatform(bin []byte, goos, goarch string) bool {
+	info, err := buildinfo.Read(bytes.NewReader(bin))
+	if err != nil {
+		return false // nothing to compare; signature and version were already checked
+	}
+	for _, s := range info.Settings {
+		if (s.Key == "GOOS" && s.Value != goos) || (s.Key == "GOARCH" && s.Value != goarch) {
+			return true
+		}
+	}
+	return false
+}
+
 func extractPackage(pkg []byte, binName string) (bin []byte, version string, err error) {
 	bad := errors.New("แพ็กเกจไม่ถูกต้อง")
 	zr, e := gzip.NewReader(bytes.NewReader(pkg))
@@ -617,6 +639,12 @@ func (u *Updater) AutoApply() {
 		return
 	}
 	_, _ = u.Apply()
+	u.mu.Lock()
+	retry := u.noPackage
+	u.mu.Unlock()
+	if retry { // the network, not the release: try again at the next check
+		_ = os.Remove(mark)
+	}
 }
 
 // Status is the JSON for GET /api/update.

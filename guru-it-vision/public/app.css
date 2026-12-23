@@ -362,14 +362,7 @@ video-stream .info, video-stream > div:not(:first-child) { display: none !import
 .single .singlebar > * { flex: none; }
 .icon-btn.on { background: var(--accent); color: var(--accent-text); }
 /* screen lock: only the live picture and the unlock button stay; see js/lock.js */
-body.locked .nav, body.locked .pane, body.locked .scrim, body.locked .menu-btn,
-body.locked [data-act="theme"], body.locked .userchip, body.locked #top-actions { display: none !important; }
-body.locked .shell { grid-template-columns: minmax(0, 1fr); grid-template-rows: var(--appbar-h) minmax(0, 1fr) var(--status-h); grid-template-areas: "appbar" "main" "status"; }
-@media (max-width: 760px) { body.locked .shell { grid-template-rows: var(--appbar-h) minmax(0, 1fr); grid-template-areas: "appbar" "main"; } }
 .lock-text { display: none; }
-body.locked .lock-btn { display: inline-flex; align-items: center; width: auto; padding: 0 12px; gap: 6px; background: var(--hover); }
-body.locked .view .empty-state .btn { display: none; }
-body.locked .lock-text { display: inline; font-size: 13px; }
 
 /* wall mode: the whole page is full screen, only the picture stays */
 body.wall .appbar, body.wall .nav, body.wall .pane, body.wall .statusbar, body.wall .cmdbar, body.wall .scrim { display: none; }
@@ -509,3 +502,22 @@ button.item:hover, a.item:hover, label.item:hover { background: var(--surface-2)
   .livebar .spacer { display: none; }
   .tile-msg { font-size: 11px; padding: 22px 6px 4px; }
 }
+
+/* ---------- install key ---------- */
+.lic-warn { display: block; padding: 8px 16px; background: #8a5a00; color: #fff; font-size: 13px; text-decoration: none; }
+.lic-lock { max-width: 440px; margin: 0 auto; padding: 15vh 20px; display: grid; gap: 16px; }
+.info-head > * { min-width: 0; overflow-wrap: anywhere; } /* a long folder path must wrap, not widen the page */
+
+/* ---------- locked screen: nothing but the pictures and the unlock button (last, so it wins) ---------- */
+body.locked .appbar, body.locked .nav, body.locked .pane, body.locked .scrim, body.locked .statusbar, body.locked .cmdbar,
+body.locked .livebar, body.locked .site-chips, body.locked .lic-warn, body.locked .single header, body.locked .singlebar,
+body.locked .grid .tile.empty, body.locked .view .empty-state .btn { display: none !important; }
+body.locked .shell { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); grid-template-areas: "main"; }
+body.locked .view { display: flex !important; flex-direction: column; justify-content: center; padding: 0 !important; background: #000; }
+body.locked .view > .grid { grid-template-columns: repeat(var(--cols, 1), 1fr); max-width: calc(100vh * 16 / 9 * var(--cols, 1) / var(--rows, 1)); margin: 0 auto !important; }
+body.locked .single { inset: 0; }
+body.locked .tile { cursor: default; }
+body.locked .tile:hover { outline: 0; }
+.unlock-btn { position: fixed; right: 14px; bottom: calc(14px + env(safe-area-inset-bottom)); z-index: 25; min-height: 44px; padding: 0 18px; border: 1px solid rgba(255, 255, 255, .35); border-radius: 999px; background: rgba(0, 0, 0, .55); color: #fff; font: inherit; cursor: pointer; }
+.unlock-btn:hover, .unlock-btn:focus-visible { background: rgba(0, 0, 0, .85); }
+@media (orientation: portrait) { body.locked .view > .grid[data-n="2"] { grid-template-columns: 1fr; max-width: none; } } /* a tall screen: two cameras stack */

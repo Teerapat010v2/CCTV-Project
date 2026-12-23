@@ -69,6 +69,9 @@ func (s *Server) detectLive(w http.ResponseWriter, r *http.Request, camID string
 		case <-s.ctx.Done():
 			return nil
 		case <-t.C:
+			if licenseExpired() {
+				return nil
+			}
 			write(": ping\n\n")
 		}
 	}

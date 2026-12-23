@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -323,5 +324,22 @@ func TestAutoApply(t *testing.T) {
 	e.u.AutoApply()
 	if e.exeContent() != "OLD-BINARY" {
 		t.Fatal("same version installed twice: restart loop")
+	}
+}
+
+func TestOtherPlatformAndRetry(t *testing.T) {
+	self, err := os.Executable()
+	if err != nil {
+		t.Skip(err)
+	}
+	bin, err := os.ReadFile(self)
+	if err != nil {
+		t.Skip(err)
+	}
+	if otherPlatform(bin, runtime.GOOS, runtime.GOARCH) || !otherPlatform(bin, "plan9", runtime.GOARCH) {
+		t.Error("platform of a real program not read")
+	}
+	if otherPlatform([]byte("not a program"), "linux", "amd64") {
+		t.Error("unreadable content must be left to the other checks")
 	}
 }

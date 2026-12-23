@@ -264,6 +264,9 @@ func (s *Server) siteRequest(w http.ResponseWriter, r *http.Request, siteID, res
 	if !siteActionAllowed(r.Method, rest, me.Role) {
 		return fail(403, "ไม่อนุญาต")
 	}
+	if siteID != Local && licenseExpired() { // local requests are checked in api()
+		return fail(402, "รหัสใช้งานหมดอายุ")
+	}
 	if siteID == Local {
 		q, _ := url.ParseQuery(rawQuery)
 		return s.api(w, r, rest, q, me)
@@ -335,6 +338,10 @@ func (s *Server) handleUpgrade(w http.ResponseWriter, r *http.Request) error {
 	siteID, rest := Local, p
 	if m != nil {
 		siteID, rest = m[1], m[2]
+	}
+	if licenseExpired() { // this server's own key, whichever site is asked for
+		rejectUpgrade(w, 402)
+		return nil
 	}
 	if rest != "/api/ws" {
 		rejectUpgrade(w, 404)
@@ -454,6 +461,28 @@ func (s *Server) pipeUpgrade(w http.ResponseWriter, r *http.Request, t wsTarget)
 		pending, _ := rw.Reader.Peek(n)
 		_, _ = up.Write(pending)
 	}
+	done := make(chan struct{})
+	go closeOnExpiry(done, time.Minute, client, up)
 	hub.Splice(client, up)
+	close(done)
 	return nil
+}
+
+// closeOnExpiry cuts a running video relay once the install key has run out.
+func closeOnExpiry(done <-chan struct{}, every time.Duration, conns ...io.Closer) {
+	t := time.NewTicker(every)
+	defer t.Stop()
+	for {
+		select {
+		case <-done:
+			return
+		case <-t.C:
+			if licenseExpired() {
+				for _, c := range conns {
+					c.Close()
+				}
+				return
+			}
+		}
+	}
 }
