@@ -401,6 +401,9 @@ func (s *Server) settingsPut(w http.ResponseWriter, r *http.Request, who store.O
 		}
 		patch["updateUrl"] = truncRunes(u, 200)
 	}
+	if v, ok := b["autoUpdate"]; ok {
+		patch["autoUpdate"] = v == true
+	}
 	if v, ok := b["appName"]; ok {
 		n := truncRunes(strings.TrimSpace(jsString(v)), 40)
 		if n == "" {

@@ -308,3 +308,20 @@ func TestPickSource(t *testing.T) {
 		}
 	}
 }
+
+func TestAutoApply(t *testing.T) {
+	e := newEnv(t, "0.1.0")
+	e.release(t, "0.2.0")
+	e.u.AutoApply()
+	if e.exeContent() != "NEW-BINARY-0.2.0" {
+		t.Fatalf("not installed: %q", e.exeContent())
+	}
+	<-e.exit
+	// the program still says 0.1.0 (a release that did not take): the same version is not installed again
+	os.WriteFile(e.exe, []byte("OLD-BINARY"), 0o755)
+	e.u.state = "idle"
+	e.u.AutoApply()
+	if e.exeContent() != "OLD-BINARY" {
+		t.Fatal("same version installed twice: restart loop")
+	}
+}

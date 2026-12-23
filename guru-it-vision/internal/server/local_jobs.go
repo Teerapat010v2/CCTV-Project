@@ -106,13 +106,24 @@ func (s *Server) startBackground() {
 	}
 	go s.checkAll()
 	s.resync()
-	autoCheck := func() {
-		if store.Str(store.Settings(), "updateUrl") != "" || getenv("GIV_UPDATE_URL") != "" || hub.DefaultUpdateURL != "" {
+	autoCheck := func(install bool) {
+		if store.Str(store.Settings(), "updateUrl") == "" && getenv("GIV_UPDATE_URL") == "" && hub.DefaultUpdateURL == "" {
+			return
+		}
+		if install && store.Settings()["autoUpdate"] != false {
+			hub.AutoApply()
+		} else {
 			hub.Check()
 		}
 	}
-	s.after(time.Minute, autoCheck) // look for new versions once a day (only when an update server is set)
-	s.every(24*time.Hour, autoCheck)
+	// Like other apps: install at start, then every night around 03:00 (a restart pauses recording for a few seconds).
+	s.after(time.Minute, func() { autoCheck(true) })
+	s.every(24*time.Hour, func() { autoCheck(false) })
+	s.every(time.Hour, func() {
+		if time.Now().Hour() == 3 {
+			autoCheck(true)
+		}
+	})
 	s.every(30*time.Second, s.checkAll)
 	s.every(time.Minute, s.resync) // re-adds streams if go2rtc restarted
 	s.every(30*time.Second, media.Watchdog)

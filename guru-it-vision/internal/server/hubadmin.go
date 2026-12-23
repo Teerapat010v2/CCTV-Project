@@ -71,17 +71,17 @@ func (s *Server) hubAdminAPI(w http.ResponseWriter, r *http.Request, p, m string
 		return true, nil
 
 	case p == "/api/update" && m == "GET":
-		send(w, 200, hub.UpdateStatus())
+		send(w, 200, withAuto(hub.UpdateStatus()))
 		return true, nil
 	case p == "/api/update/check" && m == "POST":
-		send(w, 200, hub.Check())
+		send(w, 200, withAuto(hub.Check()))
 		return true, nil
 	case p == "/api/update/apply" && m == "POST":
 		if _, err := hub.Apply(); err != nil {
 			return true, fail(400, err.Error())
 		}
 		s.audit("settings", who, store.Obj{"action": "update"})
-		send(w, 200, hub.UpdateStatus())
+		send(w, 200, withAuto(hub.UpdateStatus()))
 		return true, nil
 	}
 	return false, nil
@@ -212,4 +212,12 @@ func PairHub(ctx context.Context, hubURL string, code any) (base, name, token st
 	}
 	store.SetSettings(patch)
 	return base, name, token, nil
+}
+
+// withAuto adds the "update by itself" setting to the update status the settings page draws.
+func withAuto(st hub.Status) any {
+	return struct {
+		hub.Status
+		Auto bool `json:"auto"`
+	}{st, store.Settings()["autoUpdate"] != false}
 }

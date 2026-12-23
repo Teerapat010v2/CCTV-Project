@@ -185,12 +185,17 @@ async function drawUpdate(box, st) {
         <button class="pill" data-check ${busy ? 'disabled' : ''}>ตรวจสอบอัปเดต</button>
         ${st.state === 'available' && st.canApply ? '<button class="btn" data-apply>อัปเดตตอนนี้</button>' : ''}
       </div></div>
+    ${st.canApply ? `<label class="check" style="display:flex;gap:10px;align-items:center;margin-top:10px"><input type="checkbox" data-auto ${st.auto ? 'checked' : ''}><span>อัปเดตอัตโนมัติ (ตอนเปิดโปรแกรม และทุกคืนราวตี 3)</span></label>` : ''}
     ${st.state === 'available' && st.latest && st.latest.notes ? `<div class="muted" style="margin-top:8px;white-space:pre-wrap">${esc(st.latest.notes)}</div>` : ''}
     ${st.state === 'available' && !st.canApply ? '<div class="muted" style="margin-top:8px">เครื่องนี้ไม่ได้ติดตั้งด้วยตัวติดตั้ง จึงอัปเดตเองไม่ได้ — ติดตั้งเวอร์ชันใหม่ทับด้วยตัวติดตั้งแทน</div>' : ''}
     ${st.checkedAt ? `<div class="muted" style="margin-top:6px;font-size:12px">ตรวจล่าสุด ${new Date(st.checkedAt).toLocaleString()}</div>` : ''}`;
   $('[data-check]', box).onclick = async () => {
     box.querySelector('[data-check]').disabled = true;
     try { drawUpdate(box, await api('/api/update/check', { method: 'POST' })); } catch (err) { toast(err.message); }
+  };
+  const au = $('[data-auto]', box);
+  if (au) au.onchange = async () => {
+    try { await api('/api/settings', { method: 'PUT', body: { autoUpdate: au.checked } }); toast('บันทึกแล้ว'); } catch (err) { toast(err.message); au.checked = !au.checked; }
   };
   const ap = $('[data-apply]', box);
   if (ap) ap.onclick = async () => {

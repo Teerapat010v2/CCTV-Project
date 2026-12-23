@@ -471,3 +471,41 @@ button.item:hover, a.item:hover, label.item:hover { background: var(--surface-2)
   .single .singlebar .pill { padding: 0 8px; }
   .single .singlebar .icon-btn { width: 34px; }
 }
+
+/* ---------- breathing room: fewer bars, more space ---------- */
+:root { --pane: 256px; --status-h: 0px; }
+.statusbar { display: none; } /* repeated what the camera tree and Settings already show */
+.cmdbar { background: transparent; border-bottom: 0; padding: 0 28px; }
+.cmdbar h1 { font-size: 20px; }
+/* live view: the menu already says where you are, so the title bar gives its height to the video */
+.main:has(.livebar):has(#top-actions:empty) > .cmdbar { position: absolute; width: 1px; height: 1px; min-height: 0; overflow: hidden; clip-path: inset(50%); }
+.view { padding: 20px 28px 28px; }
+.tree { padding: 0 10px 16px; }
+.tree-site { height: 40px; }
+.tree-cam { height: 40px; }
+.grid { gap: 12px; }
+.tile { border-radius: 10px; }
+.tile-msg.bad { color: #c99a95; font-weight: 500; }
+.tile-badge { opacity: 0; } /* SD/HD is shown on the bar below; per tile only while pointing at it */
+.tile:hover .tile-badge, .tile:focus-within .tile-badge { opacity: 1; }
+.section { margin-top: 36px; }
+.section h2 { font-size: 14px; margin-bottom: 12px; }
+.card { padding: 24px; gap: 18px; border-radius: 10px; }
+.item { padding: 16px 18px; border-radius: 10px; }
+@media (max-width: 760px) {
+  .cmdbar, .view { padding-left: 14px; padding-right: 14px; }
+  .view { padding-top: 12px; }
+  .grid { gap: 6px; }
+  .card { padding: 16px; }
+}
+/* bar stays flush with the edges of the roomier view */
+.livebar { margin: auto -28px -28px; padding: 12px 28px; bottom: -28px; }
+@media (max-width: 760px) { .livebar { margin: auto -14px -16px; padding: 8px 14px; bottom: -16px; } }
+/* settings and other forms: a readable column instead of stretching across the window */
+.view > .section { width: 100%; max-width: 860px; margin-left: auto; margin-right: auto; }
+.view > .section:first-child { margin-top: 0; }
+@media (max-width: 760px) {
+  .livebar { flex-wrap: wrap; justify-content: center; row-gap: 8px; }
+  .livebar .spacer { display: none; }
+  .tile-msg { font-size: 11px; padding: 22px 6px 4px; }
+}

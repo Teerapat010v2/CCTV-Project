@@ -597,6 +597,28 @@ func CleanupOld() {
 	}
 }
 
+// AutoApply checks, and installs a newer release without anyone clicking. Each version is tried once: a release
+// that fails to install, or does not change the running version, must not restart the server again and again.
+// shortcut: no automatic rollback if the new program crashes at start; add a health check before swapping if that happens.
+func (u *Updater) AutoApply() {
+	st := u.Check()
+	if !st.CanApply || st.State != "available" || st.Latest == nil {
+		return
+	}
+	mark := filepath.Join(u.dir(), "auto-tried")
+	if b, err := os.ReadFile(mark); err == nil && string(b) == st.Latest.Version {
+		return
+	}
+	if err := os.MkdirAll(u.dir(), 0o755); err != nil {
+		return
+	}
+	// written before installing: if it cannot be recorded, do not install
+	if err := os.WriteFile(mark, []byte(st.Latest.Version), 0o644); err != nil {
+		return
+	}
+	_, _ = u.Apply()
+}
+
 // Status is the JSON for GET /api/update.
 func (u *Updater) Status() Status {
 	res := u.readResult()
@@ -699,6 +721,9 @@ func Check() Status { return DefaultUpdater.Check() }
 
 // Apply is DefaultUpdater.Apply.
 func Apply() (Status, error) { return DefaultUpdater.Apply() }
+
+// AutoApply is DefaultUpdater.AutoApply.
+func AutoApply() { DefaultUpdater.AutoApply() }
 
 // UpdateStatus is DefaultUpdater.Status.
 func UpdateStatus() Status { return DefaultUpdater.Status() }

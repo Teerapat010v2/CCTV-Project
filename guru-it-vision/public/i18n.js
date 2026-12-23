@@ -216,7 +216,7 @@
     'ระบบสตรีม (go2rtc) ไม่ตอบสนอง': 'Streaming engine (go2rtc) is not responding', 'ยังไม่ได้ตรวจสอบ': 'Not checked yet', 'เป็นเวอร์ชันล่าสุดแล้ว': 'You are up to date',
     'มีเวอร์ชันใหม่': 'New version available:', 'กำลังดาวน์โหลดและตรวจสอบไฟล์…': 'Downloading and verifying the file…',
     'กำลังติดตั้ง ระบบจะรีสตาร์ตเองสักครู่…': 'Installing — the system will restart by itself in a moment…',
-    'เวอร์ชันที่ใช้อยู่': 'Current version', 'ตรวจสอบอัปเดต': 'Check for updates', 'อัปเดตตอนนี้': 'Update now', 'ตรวจล่าสุด': 'Last checked',
+    'เวอร์ชันที่ใช้อยู่': 'Current version', 'ตรวจสอบอัปเดต': 'Check for updates', 'อัปเดตตอนนี้': 'Update now', 'ตรวจล่าสุด': 'Last checked', 'อัปเดตอัตโนมัติ (ตอนเปิดโปรแกรม และทุกคืนราวตี 3)': 'Update automatically (at start and every night around 3 a.m.)',
     'เครื่องนี้ไม่ได้ติดตั้งด้วยตัวติดตั้ง จึงอัปเดตเองไม่ได้ — ติดตั้งเวอร์ชันใหม่ทับด้วยตัวติดตั้งแทน': 'This machine was not set up with the installer, so it cannot update itself — install the new version over it with the installer instead',
     // ---- misc / common
     'เกิดข้อผิดพลาด': 'Error', 'เฉพาะผู้ดูแลระบบ': 'Administrators only', 'ไม่อนุญาต': 'Not allowed', 'ไม่พบ': 'Not found',

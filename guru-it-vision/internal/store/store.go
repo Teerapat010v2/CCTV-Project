@@ -36,6 +36,7 @@ var DefaultSettings = Obj{
 	"reserveGB":     float64(10),
 	"hub":           nil,
 	"updateUrl":     "",
+	"autoUpdate":    true, // install newer releases without asking (at start and around 03:00)
 }
 
 func envOr(k, d string) string {
