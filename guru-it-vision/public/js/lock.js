@@ -88,7 +88,10 @@ function lockNow() {
   syncLock();
   if (!/^#\/(live|view)(\/|$)/.test(location.hash)) location.hash = '#/live'; // stay on the camera being watched
   // fill the whole monitor (a page reload cannot do this by itself; the bars stay hidden either way)
-  if (!document.fullscreenElement && document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().then(() => { lockWentFull = true; }).catch(() => {});
+  if (document.fullscreenElement) return;
+  // the desktop app can cover the monitor without a click (an automatic lock has none); a browser cannot
+  if (window.givFullscreen) { if (!lockWentFull) { lockWentFull = true; window.givFullscreen(true); } }
+  else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().then(() => { lockWentFull = true; }).catch(() => {});
 }
 let lockWentFull = false;
 
@@ -96,8 +99,12 @@ function unlock() {
   delete localStorage.giv_lock;
   closeSheet();
   syncLock();
-  if (lockWentFull && document.fullscreenElement) document.exitFullscreen(); // back the way it was
+  if (lockWentFull) { // back the way it was
+    if (document.fullscreenElement) document.exitFullscreen();
+    else if (window.givFullscreen) window.givFullscreen(false);
+  }
   lockWentFull = false;
+  lastActive = Date.now();
   toast('ปลดล็อกหน้าจอแล้ว');
 }
 
@@ -180,7 +187,24 @@ function drawLockCard(box) {
     <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px">
       <button class="btn" type="button" data-lock-now>ล็อกตอนนี้</button>
       <button class="btn ghost" type="button" data-lock-set>${hasPin() ? 'เปลี่ยนหรือลบรหัส' : 'ตั้งรหัส'}</button>
-    </div>`;
+    </div>
+    <label style="display:flex;gap:10px;align-items:center;margin-top:12px"><input type="checkbox" data-lock-auto ${autoLockOn() ? 'checked' : ''}><span>ล็อกอัตโนมัติเมื่อไม่ใช้งาน 30 วินาที (ต้องตั้งรหัสก่อน)</span></label>`;
+  $('[data-lock-auto]', box).onchange = e => { localStorage.giv_autolock = e.target.checked ? '1' : '0'; lastActive = Date.now(); };
   $('[data-lock-now]', box).onclick = lockNow;
   $('[data-lock-set]', box).onclick = () => pinSheet(() => drawLockCard(box));
 }
+
+/* ------------------------------------------------------------ automatic lock: nobody touches the screen */
+const AUTO_LOCK_MS = 30000;
+let lastActive = Date.now();
+for (const ev of ['pointermove', 'pointerdown', 'keydown', 'wheel', 'touchstart']) {
+  document.addEventListener(ev, () => { lastActive = Date.now(); }, { capture: true, passive: true });
+}
+const autoLockOn = () => localStorage.giv_autolock !== '0';
+setInterval(() => {
+  if (!autoLockOn() || !hasPin() || isLocked() || Date.now() - lastActive < AUTO_LOCK_MS) return;
+  if (!state.me || !$('.shell')) return; // sign-in or renewal page: nothing to lock
+  const v = document.querySelector('#view video');
+  if (talking || (/^#\/playback/.test(location.hash) && v && !v.paused)) return; // being watched or spoken into
+  lockNow();
+}, 1000);

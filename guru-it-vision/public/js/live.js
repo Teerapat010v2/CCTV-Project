@@ -92,6 +92,7 @@ function drawLive() {
         <button data-q="main" class="${state.quality === 'main' ? 'on' : ''}">HD</button>
       </div>
       ${navigator.wakeLock ? `<button class="icon-btn ${localStorage.giv_awake === '1' ? 'on' : ''}" data-act="awake" title="ไม่ดับหน้าจอ" aria-label="ไม่ดับหน้าจอ">${ICON.awake}</button>` : ''}
+      <button class="icon-btn wall-only" data-act="lockwall" title="ล็อกหน้าจอ" aria-label="ล็อกหน้าจอ">${ICON.lock}</button>
       ${document.documentElement.requestFullscreen ? `<button class="icon-btn" data-act="wall" title="เต็มจอ" aria-label="เต็มจอ">${ICON.full}</button>` : ''}
     </div>`;
 
@@ -128,6 +129,7 @@ function drawLive() {
   });
   const awakeBtn = $('[data-act="awake"]', view);
   if (awakeBtn) awakeBtn.onclick = () => { localStorage.giv_awake = localStorage.giv_awake === '1' ? '0' : '1'; awakeBtn.classList.toggle('on', localStorage.giv_awake === '1'); syncWake(); };
+  $('[data-act="lockwall"]', view).onclick = lockNow;
   const wallBtn = $('[data-act="wall"]', view);
   if (wallBtn) wallBtn.onclick = toggleWall;
   syncWake();
@@ -176,6 +178,7 @@ function openSingle(id) {
           <h2>${esc(cam.name)}</h2>
           ${cams.length > 1 ? `<button class="icon-btn" data-act="prevcam" title="กล้องก่อนหน้า (←)" aria-label="กล้องก่อนหน้า">${ICON.prev}</button>
           <button class="icon-btn" data-act="nextcam" title="กล้องถัดไป (→)" aria-label="กล้องถัดไป">${ICON.chev}</button>` : ''}
+          <button class="icon-btn" data-act="lockview" title="ล็อกหน้าจอ" aria-label="ล็อกหน้าจอ">${ICON.lock}</button>
         </header>
         <div class="stage"></div>
         <div class="singlebar">
@@ -263,6 +266,7 @@ function openSingle(id) {
       });
       for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) stage.addEventListener(ev, e => ptr.delete(e.pointerId));
     }
+    $('[data-act="lockview"]', layer).onclick = lockNow;
     $('[data-act="back"]', layer).onclick = () => (history.length > 1 ? history.back() : (location.hash = '#/live'));
     $('[data-act="full"]', layer).onclick = () => {
       const v = stage.querySelector('video');

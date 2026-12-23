@@ -521,3 +521,5 @@ body.locked .tile:hover { outline: 0; }
 .unlock-btn { position: fixed; right: 14px; bottom: calc(14px + env(safe-area-inset-bottom)); z-index: 25; min-height: 44px; padding: 0 18px; border: 1px solid rgba(255, 255, 255, .35); border-radius: 999px; background: rgba(0, 0, 0, .55); color: #fff; font: inherit; cursor: pointer; }
 .unlock-btn:hover, .unlock-btn:focus-visible { background: rgba(0, 0, 0, .85); }
 @media (orientation: portrait) { body.locked .view > .grid[data-n="2"] { grid-template-columns: 1fr; max-width: none; } } /* a tall screen: two cameras stack */
+.wall-only { display: none; }
+body.wall .wall-only { display: inline-flex; } /* full screen hides the top bar, and its lock button with it */

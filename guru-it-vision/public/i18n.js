@@ -192,6 +192,7 @@
     'สร้างกุญแจแล้ว': 'Key created',
     // ---- users
     'ดูภาพ': 'Can view',
+    'ล็อกอัตโนมัติเมื่อไม่ใช้งาน 30 วินาที (ต้องตั้งรหัสก่อน)': 'Lock automatically after 30 seconds without use (needs a code)',
     'ผู้ดูแลระบบ (ทุกพื้นที่)': 'Administrator (all sites)', 'ดูภาพอย่างเดียว': 'View only', 'ยังไม่ได้รับสิทธิ์พื้นที่ใด': 'No site access yet',
     'เพิ่มผู้ใช้': 'Add user', 'สิทธิ์': 'Role', 'ดูภาพได้ที่พื้นที่': 'Can view sites', 'ทุกพื้นที่ (รวมพื้นที่ที่เพิ่มในอนาคต)': 'All sites (including sites added later)',
     'อย่างน้อย 8 ตัว': 'At least 8 characters', 'เลือกพื้นที่ที่ให้ดูได้อย่างน้อย 1 แห่ง': 'Choose at least one site this user may view',
