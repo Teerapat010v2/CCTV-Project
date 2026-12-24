@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	mimetype "mime"
 	"net"
 	"net/http"
 	"net/url"
@@ -195,6 +196,21 @@ func flushCopy(w http.ResponseWriter, src io.Reader) {
 	}
 }
 
+// remoteType: the content type of a customer server's answer, as this server will repeat it. The answer appears under
+// this server's own address, so a page or script from a customer would run with the signed-in user's rights here:
+// only data and media types pass, anything else becomes a plain download.
+func remoteType(ct string) string {
+	t, _, _ := mimetype.ParseMediaType(ct)
+	switch t {
+	case "application/json", "text/event-stream", "image/jpeg", "application/vnd.apple.mpegurl", "application/x-mpegurl":
+		return t
+	}
+	if strings.HasPrefix(t, "video/") || strings.HasPrefix(t, "audio/") {
+		return t
+	}
+	return "application/octet-stream"
+}
+
 func (s *Server) proxyRemote(w http.ResponseWriter, r *http.Request, site store.Obj, pathAndQuery string) error {
 	var body io.Reader
 	if r.Body != nil && r.Body != http.NoBody {
@@ -225,7 +241,8 @@ func (s *Server) proxyRemote(w http.ResponseWriter, r *http.Request, site store.
 		return fail(502, "กุญแจเชื่อมต่อพื้นที่นี้ไม่ถูกต้อง")
 	}
 	h := w.Header()
-	for _, k := range []string{"Content-Type", "Content-Length", "Cache-Control", "Content-Range", "Accept-Ranges", "Content-Disposition"} {
+	h.Set("Content-Type", remoteType(resp.Header.Get("Content-Type"))) // always set: with none, Go would guess (maybe HTML)
+	for _, k := range []string{"Content-Length", "Cache-Control", "Content-Range", "Accept-Ranges", "Content-Disposition"} {
 		if v := resp.Header.Get(k); v != "" {
 			h.Set(k, v)
 		}

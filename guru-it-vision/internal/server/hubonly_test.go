@@ -209,6 +209,38 @@ func TestHubRolesOnCustomerSite(t *testing.T) {
 	}
 }
 
+// A customer server must not get a page or script to run under the hub's address.
+func TestHubNeverRepeatsActiveContent(t *testing.T) {
+	store.DataDir = t.TempDir()
+	var ct []string
+	cust := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header()["Content-Type"] = ct // nil: no header at all
+		io.WriteString(w, "<html><script src=x></script>")
+	}))
+	defer cust.Close()
+	site := store.Obj{"id": "s1", "name": "Shop", "url": cust.URL, "token": "k"}
+	s := &Server{ctx: context.Background()}
+	const plain = "application/octet-stream"
+	for _, c := range []struct {
+		in   []string
+		want string
+	}{
+		{nil, plain}, {[]string{"text/html"}, plain}, {[]string{"TEXT/HTML; charset=utf-8"}, plain}, {[]string{"text/javascript"}, plain},
+		{[]string{"image/svg+xml"}, plain}, {[]string{"application/xhtml+xml"}, plain}, {[]string{"video/mp4, text/html"}, plain},
+		{[]string{"application/json; charset=utf-8"}, "application/json"}, {[]string{"video/mp4"}, "video/mp4"}, {[]string{"video/mp2t"}, "video/mp2t"},
+		{[]string{"image/jpeg"}, "image/jpeg"}, {[]string{"application/vnd.apple.mpegurl"}, "application/vnd.apple.mpegurl"}, {[]string{"text/event-stream"}, "text/event-stream"},
+	} {
+		ct = c.in
+		w := httptest.NewRecorder()
+		if err := s.proxyRemote(w, httptest.NewRequest("GET", "/s/s1/api/health", nil), site, "/api/health"); err != nil {
+			t.Fatal(err)
+		}
+		if got := w.Result().Header.Get("Content-Type"); got != c.want {
+			t.Errorf("customer sent %q: hub answered %q, want %q", c.in, got, c.want)
+		}
+	}
+}
+
 // Joining a hub points the update button at that hub, unless the admin already chose a source.
 func TestPairHubSetsUpdateSource(t *testing.T) {
 	hubSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
