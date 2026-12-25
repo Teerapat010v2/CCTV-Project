@@ -57,6 +57,8 @@ type Server struct {
 	online     map[string]bool
 	loginState map[string]*loginInfo
 	siteOnline map[string]bool
+	health     map[string]*healthSeen // used by checkHealth only
+	infoAsked  sync.Map               // device id: details re-read once in this run
 
 	pairMu    sync.Mutex
 	pairFails map[string]*pairFail
@@ -76,7 +78,7 @@ func New(cfg Config) *Server {
 	ctx, cancel := context.WithCancel(context.Background())
 	s := &Server{
 		cfg: cfg, ctx: ctx, cancel: cancel,
-		online: map[string]bool{}, loginState: map[string]*loginInfo{}, siteOnline: map[string]bool{}, pairFails: map[string]*pairFail{},
+		online: map[string]bool{}, loginState: map[string]*loginInfo{}, siteOnline: map[string]bool{}, health: map[string]*healthSeen{}, pairFails: map[string]*pairFail{},
 	}
 	s.initDeps()
 	return s
@@ -280,6 +282,9 @@ func (s *Server) api(w http.ResponseWriter, r *http.Request, p string, q url.Val
 		case p == "/api/pair" && m == "POST":
 			return s.pairSite(w, r)
 		case p == "/api/logout" && m == "POST":
+			if c, err := r.Cookie(auth.Cookie); err == nil {
+				auth.Revoke(c.Value)
+			}
 			send(w, 200, store.Obj{"ok": true}, "Set-Cookie", auth.ClearCookie())
 			return nil
 		}

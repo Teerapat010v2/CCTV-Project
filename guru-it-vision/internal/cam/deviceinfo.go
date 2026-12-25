@@ -9,6 +9,7 @@ import (
 	"net"
 	"net/http"
 	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -228,6 +229,9 @@ func hikvision(ctx context.Context, host string, port int, user, pass string) (s
 	if sub != nil {
 		o["sub"] = sub
 	}
+	if r := Request(ctx, host, port, "GET", "/ISAPI/System/Video/inputs/channels/1", user, pass, "", nil); r.Status == 200 {
+		o["channelName"] = Tag(r.Body, "name") // the name written on the picture
+	}
 	return clean(o), false
 }
 
@@ -246,6 +250,26 @@ func kv(body string) map[string]string {
 	return out
 }
 
+// dahuaStream reads one stream ("MainFormat" or "ExtraFormat") of the first channel from getConfig&name=Encode.
+func dahuaStream(enc map[string]string, format string) store.Obj {
+	v := func(k string) string { return enc["table.Encode[0]."+format+"[0].Video."+k] }
+	return clean(store.Obj{
+		"resolution":  resText(numOr0(v("Width")), numOr0(v("Height"))),
+		"fps":         numOr0(v("FPS")),
+		"codec":       strings.Replace(v("Compression"), "H.", "H", 1),
+		"bitrateKbps": numOr0(v("BitRate")),
+		"bitrateMode": v("BitRateControl"),
+		"gop":         numOr0(v("GOP")),
+	})
+}
+
+func resText(w, h float64) string {
+	if w == 0 || h == 0 {
+		return ""
+	}
+	return numStr(w) + "×" + numStr(h)
+}
+
 var dahuaSysRE = regexp.MustCompile(`(?i)serialNumber|deviceType`)
 
 func dahua(ctx context.Context, host string, port int, user, pass string) (store.Obj, bool) {
@@ -256,9 +280,17 @@ func dahua(ctx context.Context, host string, port int, user, pass string) (store
 	if sys.Status != 200 || !dahuaSysRE.MatchString(sys.Body) {
 		return nil, false
 	}
-	var sw, vendor, name HTTPResult
+	var sw, vendor, name, enc, title HTTPResult
 	var wg sync.WaitGroup
-	wg.Add(3)
+	wg.Add(5)
+	go func() {
+		defer wg.Done()
+		enc = Request(ctx, host, port, "GET", "/cgi-bin/configManager.cgi?action=getConfig&name=Encode", user, pass, "", nil)
+	}()
+	go func() {
+		defer wg.Done()
+		title = Request(ctx, host, port, "GET", "/cgi-bin/configManager.cgi?action=getConfig&name=ChannelTitle", user, pass, "", nil)
+	}()
 	go func() {
 		defer wg.Done()
 		sw = Request(ctx, host, port, "GET", "/cgi-bin/magicBox.cgi?action=getSoftwareVersion", user, pass, "", nil)
@@ -273,15 +305,23 @@ func dahua(ctx context.Context, host string, port int, user, pass string) (store
 	}()
 	wg.Wait()
 	s := kv(sys.Body)
-	return clean(store.Obj{
+	o := store.Obj{
 		"source":       "Dahua CGI",
 		"manufacturer": orStr(kv(vendor.Body)["vendor"], "Dahua"),
 		"model":        s["deviceType"],
 		"serial":       s["serialNumber"],
 		"firmware":     kv(sw.Body)["version"],
 		"deviceName":   kv(name.Body)["name"],
+		"channelName":  kv(title.Body)["table.ChannelTitle[0].Name"], // the name written on the picture
 		"hardware":     s["hardwareVersion"],
-	}), false
+	}
+	streams := kv(enc.Body)
+	for k, format := range map[string]string{"main": "MainFormat", "sub": "ExtraFormat"} {
+		if x := dahuaStream(streams, format); len(x) > 0 {
+			o[k] = x
+		}
+	}
+	return clean(o), false
 }
 
 // ---------------------------------------------------------------- ONVIF (most other brands)
@@ -439,6 +479,28 @@ func onvifInfo(ctx context.Context, host string, port int, user, pass string) st
 	})
 }
 
+// onvifStreams reads the largest and smallest picture the camera sends, as "main" and "sub".
+func onvifStreams(ctx context.Context, d store.Obj) store.Obj {
+	out := store.Obj{}
+	sv, err := services(ctx, d)
+	if err != nil {
+		return out
+	}
+	list, err := readStreams(ctx, d, sv)
+	if err != nil || len(list) == 0 {
+		return out
+	}
+	sort.SliceStable(list, func(i, j int) bool { return list[i].Width*list[i].Height > list[j].Width*list[j].Height })
+	info := func(s Stream) store.Obj {
+		return clean(store.Obj{"resolution": resText(s.Width, s.Height), "fps": s.FPS, "codec": s.Encoding, "bitrateKbps": s.Bitrate, "gop": s.GOP})
+	}
+	out["main"] = info(list[0])
+	if len(list) > 1 {
+		out["sub"] = info(list[len(list)-1])
+	}
+	return out
+}
+
 // ReadOptions are the ports/hint of ReadInfoWith; zero ports mean 80 (or the saved port of an "onvif" device).
 type ReadOptions struct {
 	HTTPPort  int
@@ -483,6 +545,11 @@ func ReadInfoWith(ctx context.Context, d store.Obj, o ReadOptions) store.Obj {
 	}
 	if r := onvifInfo(ctx, host, o.ONVIFPort, user, pass); r != nil {
 		r["fetchedAt"] = isoMillis(time.Now())
+		if ChannelCount(d) == 1 { // a recorder's streams belong to different cameras
+			for k, v := range onvifStreams(ctx, store.Obj{"brand": "onvif", "host": host, "port": float64(o.ONVIFPort), "user": user, "pass": pass}) {
+				r[k] = v
+			}
+		}
 		return r
 	}
 	return store.Obj{}

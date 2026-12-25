@@ -36,7 +36,7 @@ func TestHubSeesStatusOnly(t *testing.T) {
 		{"GET", "/api/stream.m3u8?src=cam_a_1_main"}, {"GET", "/api/hls/x.ts"}, {"GET", "/go2rtc/video-rtc.js"},
 		{"GET", "/api/recordings?cam=cam_a_1"}, {"GET", "/api/recordings/file?cam=a&name=b"}, {"GET", "/api/recordings/export"},
 		{"GET", "/api/events"}, {"GET", "/api/events/thumb?cam=a&name=b"}, {"GET", "/api/detect/live?cam=a"},
-		{"GET", "/api/devices"}, {"GET", "/api/ai"}, {"GET", "/api/notify"}, {"GET", "/api/detect/zone?cam=a"},
+		{"GET", "/api/devices"}, {"GET", "/api/ai"}, {"PUT", "/api/ai/incident"}, {"GET", "/api/notify"}, {"GET", "/api/detect/zone?cam=a"},
 		{"POST", "/api/update/apply"}, {"PUT", "/api/storage"}, {"POST", "/api/devices/test"}, {"POST", "/api/notify/test"},
 	}
 	for _, b := range blocked {
@@ -114,7 +114,7 @@ func TestHubViewOptIn(t *testing.T) {
 		}
 	}
 	for _, b := range []struct{ m, p string }{
-		{"GET", "/api/devices"}, {"GET", "/api/ai"}, {"GET", "/api/notify"}, {"GET", "/api/detect/zone?cam=a"},
+		{"GET", "/api/devices"}, {"GET", "/api/ai"}, {"PUT", "/api/ai/incident"}, {"GET", "/api/notify"}, {"GET", "/api/detect/zone?cam=a"},
 		{"POST", "/api/update/apply"}, {"PUT", "/api/storage"}, {"POST", "/api/devices/test"}, {"DELETE", "/api/recordings"},
 	} {
 		if c := callLocal(t, s, hubPrincipal, b.m, b.p); c != 403 {

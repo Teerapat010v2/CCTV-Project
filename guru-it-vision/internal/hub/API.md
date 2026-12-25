@@ -46,7 +46,8 @@ Hub waits 5 s in Take for a socket, then "tunnel offline".
   - `Check() Status`, `Apply() (Status, error)`, `Status() Status`, `CanApply() bool`, `ReleaseFile(name string) (path string, ok bool)`.
   - Package wrappers: `Check()`, `Apply()`, `UpdateStatus()`, `ReleaseFile()`.
 - `func BuildRelease(binPath, version, notes, goos, goarch string, priv ed25519.PrivateKey, outDir string) (*Manifest, error)` -- Go counterpart of tools/release.js.
-- `func CleanupOld()` -- call at startup; removes `<exe>.old` left by a Windows update.
+- `func (u *Updater) StartTrial() bool` -- call first at startup; true = the previous version was put back, exit with `ExitCodeRestart`.
+- `func (u *Updater) EndTrial()` -- call once the server has run for a minute; accepts the new version and removes `<exe>.old`.
 
 ### Release layout
 Per platform: `giv-<goos>-<goarch>-<version>.tar.gz` (also accepted: `giv-<goos>-<goarch>.tar.gz`) containing exactly `giv` (`giv.exe` on windows) and `VERSION`

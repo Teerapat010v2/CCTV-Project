@@ -93,7 +93,7 @@ function drawLive() {
       </div>
       ${navigator.wakeLock ? `<button class="icon-btn ${localStorage.giv_awake === '1' ? 'on' : ''}" data-act="awake" title="ไม่ดับหน้าจอ" aria-label="ไม่ดับหน้าจอ">${ICON.awake}</button>` : ''}
       <button class="icon-btn wall-only" data-act="lockwall" title="ล็อกหน้าจอ" aria-label="ล็อกหน้าจอ">${ICON.lock}</button>
-      ${document.documentElement.requestFullscreen ? `<button class="icon-btn" data-act="wall" title="เต็มจอ" aria-label="เต็มจอ">${ICON.full}</button>` : ''}
+      <button class="icon-btn" data-act="wall" title="เต็มจอ" aria-label="เต็มจอ">${ICON.full}</button>
     </div>`;
 
   const grid = $('.grid', view);
@@ -130,8 +130,7 @@ function drawLive() {
   const awakeBtn = $('[data-act="awake"]', view);
   if (awakeBtn) awakeBtn.onclick = () => { localStorage.giv_awake = localStorage.giv_awake === '1' ? '0' : '1'; awakeBtn.classList.toggle('on', localStorage.giv_awake === '1'); syncWake(); };
   $('[data-act="lockwall"]', view).onclick = lockNow;
-  const wallBtn = $('[data-act="wall"]', view);
-  if (wallBtn) wallBtn.onclick = toggleWall;
+  $('[data-act="wall"]', view).onclick = toggleWall;
   syncWake();
   view.querySelectorAll('[data-page]').forEach(b => b.onclick = () => {
     state.page = (state.page + Number(b.dataset.page) + pages) % pages; drawLive();
@@ -166,7 +165,7 @@ function openSingle(id) {
   const step = d => {
     const n = cams[(cams.findIndex(c => c.id === id) + d + cams.length) % cams.length];
     stopLiveAI(); stopTalk();
-    history.replaceState(null, '', '#/view/' + encodeURIComponent(n.id));
+    history.replaceState(history.state, '', '#/view/' + encodeURIComponent(n.id));
     openSingle(n.id);
   };
   const draw = () => {
@@ -190,6 +189,7 @@ function openSingle(id) {
           ${state.me.role === 'admin' ? '<button class="pill" data-act="talk" title="พูดผ่านลำโพงกล้อง (กล้อง 2 ทาง)">พูด</button>' : ''}
           <button class="pill ${ai ? 'on' : ''}" data-act="ai" title="ตรวจจับวัตถุแบบเรียลไทม์">AI สด</button>
           ${ai && state.me.role === 'admin' ? '<button class="pill" data-act="zone" title="ระบุพื้นที่ที่ต้องการตรวจจับ">โซนตรวจจับ</button>' : ''}
+          ${state.me.role === 'admin' && state.siteId === 'local' ? recButton(cam) : ''}
           <span class="spacer"></span>
           <button class="icon-btn" data-act="snap" title="ถ่ายภาพ (S)" aria-label="ถ่ายภาพ">${ICON.snap}</button>
           <a class="icon-btn" href="#/playback/${encodeURIComponent(cam.id)}" title="ดูย้อนหลัง" aria-label="ดูย้อนหลัง">${ICON.playback}</a>
@@ -225,6 +225,10 @@ function openSingle(id) {
     const zoneButton = $('[data-act="zone"]', layer);
     if (zoneButton) zoneButton.onclick = () => zoneEditor(stage, cam.id);
     $('[data-act="ai"]', layer).onclick = () => { ai = !ai; localStorage.giv_s_ai = ai ? '1' : '0'; draw(); };
+    const rec = $('[data-rec]', layer);
+    if (rec) rec.onclick = async () => {
+      if (await toggleRecord(cam, state.cameras)) { rec.classList.toggle('on', cam.record); rec.setAttribute('aria-pressed', cam.record); }
+    };
     const prevcam = $('[data-act="prevcam"]', layer);
     if (prevcam) { prevcam.onclick = () => step(-1); $('[data-act="nextcam"]', layer).onclick = () => step(1); }
     $('[data-act="snap"]', layer).onclick = () => {
@@ -262,17 +266,16 @@ function openSingle(id) {
         const p = ptr.get(e.pointerId);
         if (!p) return;
         if (ptr.size === 2) { const d0 = gap(); ptr.set(e.pointerId, e); if (d0) setZ(zs.z * gap() / d0); }
-        else { ptr.set(e.pointerId, e); if (zs.z > 1) setZ(zs.z, zs.x + e.clientX - p.clientX, zs.y + e.clientY - p.clientY); }
+        else { ptr.set(e.pointerId, e); if (zs.z > 1) {
+          const dx = e.clientX - p.clientX, dy = e.clientY - p.clientY;
+          if (isTurned()) setZ(zs.z, zs.x + dy, zs.y - dx); else setZ(zs.z, zs.x + dx, zs.y + dy);
+        } }
       });
       for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) stage.addEventListener(ev, e => ptr.delete(e.pointerId));
     }
     $('[data-act="lockview"]', layer).onclick = lockNow;
-    $('[data-act="back"]', layer).onclick = () => (history.length > 1 ? history.back() : (location.hash = '#/live'));
-    $('[data-act="full"]', layer).onclick = () => {
-      const v = stage.querySelector('video');
-      if (document.documentElement.requestFullscreen) toggleWall(); // whole page, so the app chrome hides (body.wall)
-      else if (v && v.webkitEnterFullscreen) v.webkitEnterFullscreen(); // iPhone
-    };
+    $('[data-act="back"]', layer).onclick = goBack;
+    $('[data-act="full"]', layer).onclick = toggleWall; // whole page, so the app chrome hides (body.wall)
     layer.querySelectorAll('[data-q]').forEach(b => b.onclick = () => { q = b.dataset.q; localStorage.giv_s_q = q; draw(); });
   };
   draw();
@@ -412,8 +415,8 @@ async function zoneEditor(stage, camId) {
   };
   paint();
   canvas.onclick = e => {
-    const r = rect(), b = canvas.getBoundingClientRect();
-    const x = (e.clientX - b.left - r.x0) / r.vw, y = (e.clientY - b.top - r.y0) / r.vh;
+    const r = rect(); // offsetX/Y stay right when the page is turned (js/core.js setWall)
+    const x = (e.offsetX - r.x0) / r.vw, y = (e.offsetY - r.y0) / r.vh;
     if (x < 0 || x > 1 || y < 0 || y > 1) return;
     pts.push([x, y]);
     paint();

@@ -4,9 +4,15 @@ function fmtBitrate(kbps) {
   if (!kbps) return '';
   return kbps >= 1000 ? `${(kbps / 1000).toFixed(1)} Mbps` : `${kbps} kbps`;
 }
+// "1920×1080" is sold as a 2-megapixel camera ("2 ล้าน")
+function megapixels(s) {
+  const [w, h] = String((s && s.resolution) || '').split('×').map(Number);
+  const mp = (w * h) / 1e6;
+  return mp ? `${mp < 1 ? mp.toFixed(1) : Math.round(mp)} ล้านพิกเซล` : '';
+}
 function streamText(s = {}, codec = '') {
   const gop = s.gop ? `I-Frame ทุก ${s.gop} เฟรม` : '';
-  return [s.resolution, s.fps && `${s.fps} fps`, s.codec || codec, fmtBitrate(s.bitrateKbps), s.bitrateMode, gop].filter(Boolean).join(' · ');
+  return [s.resolution, s.fps && `${s.fps} fps`, (s.codec || codec).replace(/^H26/, 'H.26'), fmtBitrate(s.bitrateKbps), s.bitrateMode, gop].filter(Boolean).join(' · ');
 }
 
 // Live view can only start on a key frame; a long I-Frame interval makes every camera open slowly.
@@ -21,19 +27,24 @@ function infoBlock(d) {
   const i = d.info || {};
   // Rough recording space for 24 h of the main stream: Mbps × 10.8 GB.
   const perDay = i.main && i.main.bitrateKbps ? `≈ ${Math.round((i.main.bitrateKbps / 1000) * 10.8)} GB/วัน (ภาพหลัก, บันทึก 24 ชม.)` : '';
+  const model = [i.manufacturer, i.model].filter(Boolean).join(' ');
+  const main = [['รุ่น', model], ['ความละเอียดกล้อง', megapixels(i.main)], ['IP', d.host || '']].filter(r => r[1]);
   const rows = [
-    ['ผู้ผลิต', i.manufacturer], ['รุ่น', i.model], ['ซีเรียล (S/N)', i.serial], ['เฟิร์มแวร์', i.firmware],
-    ['MAC', i.mac], ['ชื่อในตัวกล้อง', i.deviceName], ['ประเภท', i.deviceType], ['ฮาร์ดแวร์', i.hardware],
+    ['ซีเรียล (S/N)', i.serial], ['เฟิร์มแวร์', i.firmware],
+    ['MAC', i.mac], ['ชื่อในตัวกล้อง', i.channelName || i.deviceName], ['ประเภท', i.deviceType], ['ฮาร์ดแวร์', i.hardware],
     ['ภาพหลัก (HD)', streamText(i.main, i.codecMain)], ['ภาพย่อย (SD)', streamText(i.sub, i.codecSub)],
     ['พื้นที่บันทึกโดยประมาณ', perDay],
     ['⚠ ความเร็วเปิดภาพ', gopTip(i)],
-    ['IP : พอร์ต', d.host ? `${d.host}:${d.port}` : ''], ['รูปแบบสตรีม', d.pathMain || ''],
+    ['พอร์ต', d.host ? String(d.port || '') : ''], ['รูปแบบสตรีม', d.pathMain || ''],
   ].filter(r => r[1]);
+  const grid = list => (list.length ? `<dl class="info-grid">${list.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl>` : '');
   const when = i.fetchedAt ? `อ่านจากกล้องเมื่อ ${fmtTime(i.fetchedAt)}${i.source ? ' ผ่าน ' + i.source : ''}` : 'ยังไม่มีข้อมูลจากกล้อง';
   return `
-    <div class="info-head"><b>ข้อมูลกล้อง</b><span>${[i.codecMain, i.codecSub, i.main && i.main.codec, i.sub && i.sub.codec].includes('H265') ? '<button type="button" class="pill" data-set-h264>ตั้งกล้องเป็น H.264</button> ' : ''}<button type="button" class="pill" data-cam-settings>ตั้งค่ากล้อง</button> <button type="button" class="pill" data-refresh-info>อ่านจากกล้องอีกครั้ง</button></span></div>
-    ${rows.length ? `<dl class="info-grid">${rows.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl>` : ''}
-    <div class="meta muted" style="font-size:12px">${esc(when)}${i.fetchedAt && !i.model ? ' — กล้องรุ่นนี้ไม่เปิดเผยรุ่น/ซีเรียลผ่านเครือข่าย' : ''}</div>`;
+    <div class="info-head"><b>ข้อมูลกล้อง</b><span>${[i.codecMain, i.codecSub, i.main && i.main.codec, i.sub && i.sub.codec].includes('H265') ? '<button type="button" class="pill" data-set-h264>ตั้งกล้องเป็น H.264</button> ' : ''}<button type="button" class="pill" data-cam-settings>ตั้งค่ากล้อง</button></span></div>
+    ${grid(main)}
+    <details class="more"><summary>รายละเอียดทั้งหมด</summary>${grid(rows)}
+    <div class="meta muted" style="font-size:12px">${esc(when)}${i.fetchedAt && !i.model ? ' — กล้องรุ่นนี้ไม่เปิดเผยรุ่น/ซีเรียลผ่านเครือข่าย' : ''}</div>
+    <button type="button" class="pill" data-refresh-info>อ่านจากกล้องอีกครั้ง</button></details>`;
 }
 
 function bindInfoBlock(sheet, dev, base) {
@@ -90,8 +101,10 @@ function cameraSheet(dev) {
   const post = body => api(url, { method: 'POST', body });
   const run = async (btn, body, ok, reload) => {
     btn.disabled = true;
-    try { await post(body); toast(ok); if (reload) return load(); } catch (e) { toast(e.message); }
+    let done = false;
+    try { await post(body); done = true; toast(ok); if (reload) await load(); } catch (e) { toast(e.message); }
     btn.disabled = false;
+    return done;
   };
   const fill = card => { // resolution list follows the chosen codec
     const s = card._s;
@@ -179,7 +192,7 @@ function cameraSheet(dev) {
       const v = vals(net);
       const orig = e.target.textContent;
       e.target.textContent = 'กำลังเปลี่ยน IP… (สูงสุด 1 นาที)';
-      run(e.target, { action: 'network', ip: v.ip, gateway: v.gateway, prefix: v.prefix }, 'เปลี่ยน IP แล้ว', true).then(() => { dev.host = v.ip; e.target.textContent = orig; });
+      run(e.target, { action: 'network', ip: v.ip, gateway: v.gateway, prefix: v.prefix }, 'เปลี่ยน IP แล้ว', true).then(done => { if (done) dev.host = v.ip; e.target.textContent = orig; });
     };
     $('[data-apply-pw]', box).onclick = e => {
       const v = vals($('[data-pw]', box));
@@ -210,37 +223,36 @@ function deviceForm(dev, list, brands, prefill = null) {
   const where = state.sites.length > 1 && currentSite() ? ` · ${currentSite().name}` : '';
   const sheet = openSheet(`
     <form novalidate>
-      ${sheetHeader((dev ? 'แก้ไขอุปกรณ์' : 'เพิ่มอุปกรณ์') + where)}
+      ${sheetHeader((dev ? 'แก้ไขกล้อง' : 'เพิ่มกล้อง') + where)}
       <div style="display:grid;gap:14px">
         ${dev ? `<div class="card info-card" data-info>${infoBlock(dev)}</div>` : ''}
-        <label class="field"><span>ชื่อ</span><input class="input" name="name" value="${esc(d.name)}" placeholder="เช่น หน้าประตู, NVR ชั้น 1" required></label>
+        <label class="field"><span>ชื่อ</span><input class="input" name="name" value="${esc(d.name)}" placeholder="เว้นว่าง = ใช้ชื่อในกล้อง"></label>
         <label class="field"><span>โซน / จุดติดตั้ง</span><input class="input" name="site" value="${esc(d.site)}" list="zones" placeholder="เช่น ถนนหน้าเทศบาล">
           <datalist id="zones">${zones.map(s => `<option value="${esc(s)}">`).join('')}</datalist></label>
-        <label class="field"><span>ยี่ห้อ</span><select class="input" name="brand">
-          ${brands.map(b => `<option value="${b.id}" ${b.id === d.brand ? 'selected' : ''}>${esc(b.label)}</option>`).join('')}
-        </select></label>
-        <div class="row2" data-show="host">
-          <label class="field"><span>IP หรือชื่อโฮสต์</span><input class="input" name="host" value="${esc(d.host)}" placeholder="192.168.1.64" inputmode="url" autocapitalize="none"></label>
-          <label class="field"><span data-port-label>พอร์ต RTSP</span><input class="input" name="port" value="${esc(d.port)}" inputmode="numeric"></label>
-        </div>
-        <label class="field" data-show="multi"><span>จำนวนช่อง</span><input class="input" name="channels" value="${esc(d.channels || 1)}" inputmode="numeric">
-          <small>กล้องตัวเดียว = 1 · เครื่องบันทึก NVR/DVR = จำนวนช่องที่ใช้</small></label>
-        <label class="field" data-show="custom"><span>URL ภาพหลัก</span><input class="input" name="urlMain" value="${esc(d.urlMain)}" placeholder="rtsp://{user}:{pass}@192.168.1.10:554/stream1" autocapitalize="none">
-          <small>ใช้ {user} และ {pass} แทนชื่อผู้ใช้และรหัสผ่านด้านล่าง</small></label>
-        <label class="field" data-show="custom"><span>URL ภาพย่อย (ไม่บังคับ)</span><input class="input" name="urlSub" value="${esc(d.urlSub)}" autocapitalize="none"></label>
+        <label class="field" data-show="host"><span>IP ของกล้อง</span><input class="input" name="host" value="${esc(d.host)}" placeholder="192.168.1.64" inputmode="url" autocapitalize="none"></label>
         <div class="row2">
           <label class="field"><span>ชื่อผู้ใช้กล้อง</span><input class="input" name="user" value="${esc(d.user)}" autocomplete="off" autocapitalize="none"></label>
           <label class="field"><span>รหัสผ่านกล้อง</span><input class="input" name="pass" type="password" autocomplete="new-password" value="${esc(!dev && d.pass || '')}" placeholder="${dev && dev.hasPassword ? 'เว้นว่าง = ใช้รหัสเดิม' : ''}"></label>
         </div>
-        <label class="check"><input type="checkbox" name="enabled" ${d.enabled !== false ? 'checked' : ''}> เปิดใช้งาน</label>
-        <div class="row2" style="align-items:end">
-          <label class="check"><input type="checkbox" name="record" ${d.record !== false ? 'checked' : ''}> บันทึกวิดีโอ 24 ชม.</label>
+        <label class="check"><input type="checkbox" name="record" ${d.record !== false ? 'checked' : ''}> บันทึกวิดีโอ 24 ชม.</label>
+        <label class="check"><input type="checkbox" name="detect" ${d.detect !== false ? 'checked' : ''}> ตรวจจับคน / รถ / สัตว์ (AI)</label>
+        <details class="more" data-more ${d.brand === 'custom' || d.channels > 1 ? 'open' : ''}><summary>ตั้งค่าเพิ่มเติม (ยี่ห้อ, พอร์ต, NVR)</summary>
+        <div style="display:grid;gap:14px">
+        <label class="field"><span>ยี่ห้อ</span><select class="input" name="brand">
+          ${brands.map(b => `<option value="${b.id}" ${b.id === d.brand ? 'selected' : ''}>${esc(b.label)}</option>`).join('')}
+        </select></label>
+        <label class="field" data-show="host"><span data-port-label>พอร์ต RTSP</span><input class="input" name="port" value="${esc(d.port)}" inputmode="numeric"></label>
+        <label class="field" data-show="multi"><span>จำนวนช่อง</span><input class="input" name="channels" value="${esc(d.channels || 1)}" inputmode="numeric">
+          <small>กล้องตัวเดียว = 1 · เครื่องบันทึก NVR/DVR = จำนวนช่องที่ใช้</small></label>
+        <label class="field" data-show="custom"><span>URL ภาพหลัก</span><input class="input" name="urlMain" value="${esc(d.urlMain)}" placeholder="rtsp://{user}:{pass}@192.168.1.10:554/stream1" autocapitalize="none">
+          <small>ใช้ {user} และ {pass} แทนชื่อผู้ใช้และรหัสผ่านด้านบน</small></label>
+        <label class="field" data-show="custom"><span>URL ภาพย่อย (ไม่บังคับ)</span><input class="input" name="urlSub" value="${esc(d.urlSub)}" autocapitalize="none"></label>
           <label class="field"><span>คุณภาพที่บันทึก</span><select class="input" name="recordQuality">
             <option value="main" ${d.recordQuality !== 'sub' ? 'selected' : ''}>HD (ภาพหลัก)</option>
             <option value="sub" ${d.recordQuality === 'sub' ? 'selected' : ''}>SD (ประหยัดพื้นที่)</option>
           </select></label>
-        </div>
-        <label class="check"><input type="checkbox" name="detect" ${d.detect !== false ? 'checked' : ''}> ตรวจจับคน / รถ / สัตว์ (AI)</label>
+        <label class="check"><input type="checkbox" name="enabled" ${d.enabled !== false ? 'checked' : ''}> เปิดใช้งาน</label>
+        </div></details>
         <div class="note hidden" data-note></div>
       </div>
       <div class="actions">
@@ -273,6 +285,8 @@ function deviceForm(dev, list, brands, prefill = null) {
     v.record = form.record.checked;
     v.detect = form.detect.checked;
     if (dev) v.id = dev.id;
+    if (prefill && v.name === prefill.name) v.autoName = true; // not renamed by hand: prefer the name set in the camera
+    if (!dev && !v.name.trim()) { v.name = v.host; v.autoName = true; } // the IP stands in when the camera has no name either
     if (detected && v.brand === 'auto') { v.pathMain = detected.pathMain; v.pathSub = detected.pathSub; }
     return v;
   };
@@ -280,6 +294,7 @@ function deviceForm(dev, list, brands, prefill = null) {
   const runTest = async () => {
     detected = null;
     const r = await api(`${base}/api/devices/test`, { method: 'POST', body: payload() });
+    if (r.login === 'not-found') $('[data-more]', sheet).open = true; // the answer is in there: brand or channel count
     if (r.fix) {
       detected = r.fix;
       form.brand.value = 'auto';
@@ -294,7 +309,13 @@ function deviceForm(dev, list, brands, prefill = null) {
   };
 
   if (prefill) setTimeout(() => form.pass.focus(), 50);
-  if (dev) bindInfoBlock(sheet, dev, base);
+  if (dev) {
+    bindInfoBlock(sheet, dev, base);
+    let host = dev.host;
+    sheet.addEventListener('sheet-back', () => { // back from the camera settings, which can move the camera to a new IP
+      if (dev.host !== host) form.host.value = host = dev.host;
+    });
+  }
 
   // Saving checks the camera first: a wrong password or channel is caught before it is stored.
   form.onsubmit = async e => {

@@ -10,7 +10,10 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"log"
 	"net/http"
+	"os"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"sync"
@@ -94,7 +97,7 @@ func ReadToken(token string) store.Obj {
 	if token == "" || !ok || payload == "" || sig == "" {
 		return nil
 	}
-	if !hmac.Equal([]byte(sig), []byte(sign(payload))) { // compares bytes: odd cookies cannot cause a panic
+	if !hmac.Equal([]byte(sig), []byte(sign(payload))) || isRevoked(sig) { // compares bytes: odd cookies cannot cause a panic
 		return nil
 	}
 	raw, err := b64u.DecodeString(payload)
@@ -114,6 +117,56 @@ func ReadToken(token string) store.Obj {
 		return nil
 	}
 	return user
+}
+
+// Signed-out sessions: signature -> when we may forget it. Kept in a file so a restart does not bring them back.
+var revoked struct {
+	sync.Mutex
+	dir  string // the data folder the list was read from
+	list map[string]int64
+}
+
+func loadRevokedLocked() {
+	if revoked.list != nil && revoked.dir == store.DataDir {
+		return
+	}
+	revoked.dir, revoked.list = store.DataDir, map[string]int64{}
+	if b, err := os.ReadFile(filepath.Join(store.DataDir, "revoked.json")); err == nil {
+		_ = json.Unmarshal(b, &revoked.list)
+		if revoked.list == nil {
+			revoked.list = map[string]int64{}
+		}
+	}
+}
+
+func isRevoked(sig string) bool {
+	revoked.Lock()
+	defer revoked.Unlock()
+	loadRevokedLocked()
+	_, ok := revoked.list[sig]
+	return ok
+}
+
+// Revoke ends one session: its cookie no longer works, even in a copy. Other devices stay signed in.
+func Revoke(token string) {
+	if ReadToken(token) == nil {
+		return // not a session: nothing to remember
+	}
+	_, sig, _ := strings.Cut(token, ".")
+	revoked.Lock()
+	defer revoked.Unlock()
+	loadRevokedLocked()
+	now := time.Now()
+	for k, t := range revoked.list {
+		if t < now.UnixMilli() {
+			delete(revoked.list, k)
+		}
+	}
+	revoked.list[sig] = now.Add(ttl).UnixMilli()
+	b, _ := json.Marshal(revoked.list)
+	if err := os.WriteFile(filepath.Join(store.DataDir, "revoked.json"), b, 0o600); err != nil {
+		log.Println("[auth] sign-out not saved:", err)
+	}
 }
 
 // UserFromRequest reads the session cookie.

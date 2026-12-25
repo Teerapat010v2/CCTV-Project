@@ -7,13 +7,14 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
-	"log"
 	"mime/multipart"
 	"net/http"
 	"os"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -42,6 +43,7 @@ const defaultNotifyLabels = "person"
 var labelThai = map[string]string{
 	"person": "คน", "bicycle": "จักรยาน", "car": "รถยนต์", "motorcycle": "มอเตอร์ไซค์", "bus": "รถบัส",
 	"truck": "รถบรรทุก", "bird": "นก", "cat": "แมว", "dog": "สุนัข", "horse": "ม้า", "cow": "วัว",
+	"fire": "ไฟไหม้", "smoke": "ควัน", "crash": "รถชน",
 	"backpack": "กระเป๋าเป้", "handbag": "กระเป๋าถือ", "suitcase": "กระเป๋าเดินทาง",
 }
 
@@ -51,6 +53,7 @@ type notifyCfg struct {
 	labels                      map[string]bool
 	labelText                   string
 	cooldown                    time.Duration
+	health                      bool // also tell when a camera or the recording stops
 }
 
 func (c notifyCfg) telegramOn() bool { return c.telegramToken != "" && c.telegramChat != "" }
@@ -62,6 +65,7 @@ func loadNotify() notifyCfg {
 		telegramToken: store.Str(n, "telegramToken"), telegramChat: store.Str(n, "telegramChat"),
 		lineToken: store.Str(n, "lineToken"), lineTo: store.Str(n, "lineTo"),
 		labelText: store.Str(n, "labels"), cooldown: 60 * time.Second,
+		health: n["health"] != false,
 	}
 	if c.labelText == "" {
 		c.labelText = defaultNotifyLabels
@@ -84,9 +88,10 @@ func (s *Server) notifyEvent(camID string, ev media.Event) {
 	if !c.telegramOn() && !c.lineOn() {
 		return
 	}
+	incident := len(ev.Labels) == 1 && slices.Contains(media.IncidentLabels, ev.Labels[0])
 	var hit []string
 	for _, l := range ev.Labels {
-		if c.labels[l] {
+		if c.labels[l] || incident { // incidents have their own on/off choice
 			hit = append(hit, l)
 		}
 	}
@@ -94,24 +99,30 @@ func (s *Server) notifyEvent(camID string, ev media.Event) {
 		return
 	}
 	notifyMu.Lock()
-	if last, ok := notifyLast[camID]; ok && ev.T-last < c.cooldown.Milliseconds() {
+	// a passing car must not hold back a fire alarm
+	if last, ok := notifyLast[camID]; !incident && ok && ev.T-last < c.cooldown.Milliseconds() {
 		notifyMu.Unlock()
 		return
 	}
 	notifyLast[camID] = ev.T
 	notifyMu.Unlock()
 	text := alertText(s.cameraName(camID), ev, hit)
+	if incident {
+		text = incidentText(s.cameraName(camID), ev)
+	}
 	go func() {
 		var photo string
 		if c.telegramOn() {
 			photo = waitForThumb(camID, ev.Thumb)
 		}
-		for ch, err := range sendAlert(context.Background(), c, text, photo) {
-			if err != nil {
-				log.Printf("[notify] %s failed: %v", ch, err)
-			}
-		}
+		deliver(s.ctx, text, photo, incident)
 	}()
+}
+
+// incidentText says "may": the AI can be wrong, so a person has to look.
+func incidentText(camera string, ev media.Event) string {
+	return fmt.Sprintf("🚨 %s\nอาจเกิดเหตุ: %s\n%s\nโปรดเปิดดูกล้องเพื่อยืนยัน", camera, labelThai[ev.Labels[0]],
+		time.UnixMilli(ev.T).Format("02/01/2006 15:04:05"))
 }
 
 func alertText(camera string, ev media.Event, hit []string) string {
@@ -161,10 +172,18 @@ func doNotify(req *http.Request) error {
 	defer resp.Body.Close()
 	b, _ := io.ReadAll(io.LimitReader(resp.Body, 2048))
 	if resp.StatusCode/100 != 2 {
-		return fmt.Errorf("HTTP %d %s", resp.StatusCode, strings.TrimSpace(string(b)))
+		return &notifyHTTPError{resp.StatusCode, strings.TrimSpace(string(b))}
 	}
 	return nil
 }
+
+// notifyHTTPError: the service was reached and said no.
+type notifyHTTPError struct {
+	code int
+	body string
+}
+
+func (e *notifyHTTPError) Error() string { return fmt.Sprintf("HTTP %d %s", e.code, e.body) }
 
 // stripURL: a Telegram request URL contains the bot token, so keep it out of logs and replies.
 func stripURL(err error) error {
@@ -187,7 +206,12 @@ func sendTelegram(ctx context.Context, c notifyCfg, text, photo string) error {
 			_ = w.Close()
 			req, _ := http.NewRequestWithContext(ctx, "POST", base+"/sendPhoto", &body)
 			req.Header.Set("Content-Type", w.FormDataContentType())
-			return doNotify(req)
+			err := doNotify(req)
+			var he *notifyHTTPError
+			if !errors.As(err, &he) || he.code == 429 {
+				return err
+			}
+			// the picture was refused: the words still matter
 		}
 	}
 	b, _ := json.Marshal(map[string]string{"chat_id": c.telegramChat, "text": text})
@@ -247,6 +271,9 @@ func (s *Server) notifyAPI(w http.ResponseWriter, r *http.Request, p string, who
 		if v, ok := b["labels"]; ok {
 			cur["labels"] = truncRunes(strings.ToLower(strings.TrimSpace(jsString(v))), 200)
 		}
+		if v, ok := b["health"]; ok {
+			cur["health"] = v == true
+		}
 		if v, ok := b["cooldown"]; ok {
 			sec, err := strconv.Atoi(strings.TrimSpace(jsString(v)))
 			if err != nil || sec < 5 || sec > 3600 {
@@ -278,7 +305,7 @@ func (s *Server) notifyAPI(w http.ResponseWriter, r *http.Request, p string, who
 	send(w, 200, store.Obj{
 		"telegram": c.telegramOn(), "telegramChat": c.telegramChat, "hasTelegramToken": c.telegramToken != "",
 		"line": c.lineOn(), "lineTo": c.lineTo, "hasLineToken": c.lineToken != "",
-		"labels": c.labelText, "cooldown": int(c.cooldown / time.Second),
+		"labels": c.labelText, "cooldown": int(c.cooldown / time.Second), "health": c.health,
 	})
 	return nil
 }

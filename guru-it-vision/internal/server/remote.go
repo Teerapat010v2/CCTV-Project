@@ -368,25 +368,19 @@ func (s *Server) handleUpgrade(w http.ResponseWriter, r *http.Request) error {
 		rejectUpgrade(w, 403)
 		return nil
 	}
+	src := r.URL.Query().Get("src")
+	path := "/api/ws?src=" + url.QueryEscape(src)
+	talk := strings.HasSuffix(src, "_talk") // speaking through a camera is for this server's administrators only
 	me := principal(r)
 	if me == nil {
 		rejectUpgrade(w, 401)
 		return nil
 	}
-	if !siteAllowed(me, siteID) || (me.Hub && siteID != Local) { // a hub never chains through another hub
+	if !mayWatch(me, siteID, talk) {
 		rejectUpgrade(w, 403)
 		return nil
 	}
-	src := r.URL.Query().Get("src")
-	path := "/api/ws?src=" + url.QueryEscape(src)
-	talk := strings.HasSuffix(src, "_talk") // speaking through a camera is for this server's administrators only
-	switch {
-	case talk && (me.Hub || !me.Admin()),
-		me.Hub && !hubView(),                     // the customer has not opened this server to the hub
-		me.Admin() && !me.Hub && siteID != Local: // the provider's staff see status only
-		rejectUpgrade(w, 403)
-		return nil
-	}
+	still := func() bool { p := principal(r); return p != nil && mayWatch(p, siteID, talk) && !licenseExpired() }
 	typ := "view"
 	if talk {
 		typ = "talk"
@@ -404,7 +398,7 @@ func (s *Server) handleUpgrade(w http.ResponseWriter, r *http.Request) error {
 		if port == "" {
 			port = "80"
 		}
-		return s.pipeUpgrade(w, r, wsTarget{host: u.Hostname(), port: port, hostHeader: u.Host, path: path})
+		return s.pipeUpgrade(w, r, wsTarget{host: u.Hostname(), port: port, hostHeader: u.Host, path: path}, still)
 	}
 	var site store.Obj
 	for _, st := range store.Sites() {
@@ -427,11 +421,25 @@ func (s *Server) handleUpgrade(w http.ResponseWriter, r *http.Request) error {
 	if site["tunnel"] == true {
 		wt.tunnelSite = store.Str(site, "id")
 	}
-	return s.pipeUpgrade(w, r, wt)
+	return s.pipeUpgrade(w, r, wt, still)
 }
 
-// pipeUpgrade relays a WebSocket upgrade to the target (go2rtc, a remote site, or a site's tunnel socket).
-func (s *Server) pipeUpgrade(w http.ResponseWriter, r *http.Request, t wsTarget) error {
+// mayWatch: may this person open (and keep open) live video of the site?
+func mayWatch(me *Principal, siteID string, talk bool) bool {
+	switch {
+	case !siteAllowed(me, siteID),
+		me.Hub && siteID != Local, // a hub never chains through another hub
+		talk && (me.Hub || !me.Admin()),
+		me.Hub && !hubView(),                     // the customer has not opened this server to the hub
+		me.Admin() && !me.Hub && siteID != Local: // the provider's staff see status only
+		return false
+	}
+	return true
+}
+
+// pipeUpgrade relays a WebSocket upgrade to the target (go2rtc, a remote site, or a site's tunnel socket) for as
+// long as still says yes.
+func (s *Server) pipeUpgrade(w http.ResponseWriter, r *http.Request, t wsTarget, still func() bool) error {
 	var up net.Conn
 	var err error
 	switch {
@@ -479,14 +487,15 @@ func (s *Server) pipeUpgrade(w http.ResponseWriter, r *http.Request, t wsTarget)
 		_, _ = up.Write(pending)
 	}
 	done := make(chan struct{})
-	go closeOnExpiry(done, time.Minute, client, up)
+	go closeWhenNot(still, done, 10*time.Second, client, up)
 	hub.Splice(client, up)
 	close(done)
 	return nil
 }
 
-// closeOnExpiry cuts a running video relay once the install key has run out.
-func closeOnExpiry(done <-chan struct{}, every time.Duration, conns ...io.Closer) {
+// closeWhenNot cuts a running video relay once the viewer signed out, was removed or lost the site, or the
+// install key has run out.
+func closeWhenNot(still func() bool, done <-chan struct{}, every time.Duration, conns ...io.Closer) {
 	t := time.NewTicker(every)
 	defer t.Stop()
 	for {
@@ -494,7 +503,7 @@ func closeOnExpiry(done <-chan struct{}, every time.Duration, conns ...io.Closer
 		case <-done:
 			return
 		case <-t.C:
-			if licenseExpired() {
+			if !still() {
 				for _, c := range conns {
 					c.Close()
 				}

@@ -49,7 +49,7 @@ func TestExpiredKeyLocksScreensNotStatus(t *testing.T) {
 	}
 	done := make(chan struct{})
 	c := &closed{ch: make(chan struct{})}
-	go closeOnExpiry(done, time.Millisecond, c)
+	go closeWhenNot(func() bool { return !licenseExpired() }, done, time.Millisecond, c)
 	select {
 	case <-c.ch:
 	case <-time.After(time.Second):

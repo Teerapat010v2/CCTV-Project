@@ -3,13 +3,24 @@
 function tabs() {
   const t = [{ id: 'live', icon: ICON.live, label: 'ดูสด' }, { id: 'playback', icon: ICON.playback, label: 'ย้อนหลัง' }, { id: 'events', icon: ICON.events, label: 'เหตุการณ์' }];
   if (state.me.role === 'admin') {
-    t.push({ id: 'overview', icon: ICON.overview, label: 'ภาพรวม' });
-    t.push({ id: 'devices', icon: ICON.devices, label: 'อุปกรณ์' });
-    t.push({ id: 'sites', icon: ICON.sites, label: 'พื้นที่' });
-    t.push({ id: 'users', icon: ICON.users, label: 'ผู้ใช้' });
+    if (state.sites.length > 1) t.push({ id: 'overview', icon: ICON.overview, label: 'ภาพรวม' }); // only useful with several servers
+    t.push({ id: 'devices', icon: ICON.devices, label: 'กล้อง' });
   }
   t.push({ id: 'me', icon: ICON.me, label: 'ตั้งค่า' });
   return t;
+}
+
+// Which menu button a page belongs to; pages without a button of their own are opened from Settings.
+function tabOf(page) {
+  if (page === 'view') return 'live';
+  if (state.me.role === 'admin' && ['audit', 'storage', 'users', 'sites'].includes(page)) return 'me';
+  return tabs().some(t => t.id === page) ? page : 'live';
+}
+function drawNav() {
+  const nav = $('.nav');
+  if (!nav) return;
+  const tab = tabOf((location.hash || '#/live').split('/')[1] || 'live');
+  nav.innerHTML = tabs().map(t => `<a href="#/${t.id}" data-tab="${t.id}" title="${t.label}" aria-label="${t.label}" ${t.id === tab ? 'class="on" aria-current="page"' : ''}>${t.icon}<span>${t.label}</span></a>`).join('');
 }
 
 /* Layout (like Outlook): app bar on top, module rail on the left, a folder-style pane (areas and
@@ -39,9 +50,7 @@ function renderShell() {
         <button class="icon-btn" data-act="theme" title="โหมดสี: ${THEME_NAME[theme]} (กดเพื่อเปลี่ยน)" aria-label="เปลี่ยนโหมดสี">${ICON.theme}</button>
         <a class="userchip" href="#/me" title="บัญชีของฉัน"><span class="avatar">${esc((state.me.username || '?').slice(0, 1).toUpperCase())}</span><span class="uname">${esc(state.me.username)}</span></a>
       </header>
-      <nav class="nav" aria-label="เมนูหลัก">
-        ${tabs().map(t => `<a href="#/${t.id}" data-tab="${t.id}" title="${t.label}" aria-label="${t.label}">${t.icon}<span>${t.label}</span></a>`).join('')}
-      </nav>
+      <nav class="nav" aria-label="เมนูหลัก"></nav>
       <aside class="pane" id="pane" aria-label="พื้นที่และกล้อง">
         <div class="pane-head"><b>พื้นที่และกล้อง</b></div>
         <div class="pane-search"><input class="input" id="tree-q" type="search" placeholder="ค้นหากล้อง…" autocomplete="off"></div>
@@ -49,7 +58,7 @@ function renderShell() {
       </aside>
       <section class="main">
         ${licenseWarning()}
-        <div class="cmdbar"><h1 id="title"></h1><div id="top-actions"></div></div>
+        <div class="cmdbar"><button type="button" class="icon-btn" id="nav-back" title="กลับ" aria-label="กลับ">${ICON.back}</button><h1 id="title"></h1><div id="top-actions"></div></div>
         <main class="view" id="view" tabindex="-1"></main>
       </section>
       <footer class="statusbar" id="status"></footer>
@@ -74,6 +83,7 @@ function renderShell() {
     e.currentTarget.title = `โหมดสี: ${THEME_NAME[next]} (กดเพื่อเปลี่ยน)`;
     toast(`โหมดสี: ${THEME_NAME[next]}`);
   };
+  $('#nav-back').onclick = goBack;
   $('#tree-q').oninput = drawTree;
   $('[data-act="lock"]').onclick = () => (isLocked() ? unlockSheet() : lockNow());
   syncLock();
@@ -155,7 +165,20 @@ function setTitle(text, actions = '') {
   $('#top-actions').innerHTML = actions;
 }
 
+/* Back goes to the page opened before this one, and never leaves the app: each history entry carries its
+   place in this app, so the first one (opened from a link or the desktop icon) goes to the live view. */
+let navPos = 0;
+function stampHistory() {
+  if (!(history.state && history.state.giv)) history.replaceState({ giv: navPos + 1 }, '');
+  navPos = history.state.giv;
+}
+function goBack() {
+  if (navPos > 1) history.back();
+  else location.hash = '#/live';
+}
+
 function route() {
+  stampHistory();
   const r = routeInner();
   syncPane();
   return r;
@@ -169,14 +192,10 @@ function routeInner() {
   closeSheet();
   $('#layer').innerHTML = '';
   const [, page = 'live', arg] = (location.hash || '#/live').split('/');
-  if (isLocked() && page !== 'live' && page !== 'view') { location.replace('#/live'); return; } // screen lock: view only
-  const allowed = tabs().map(t => t.id);
-  const tab = page === 'view' ? 'live' : (page === 'audit' || page === 'storage') ? 'me' : (allowed.includes(page) ? page : 'live');
-  document.querySelectorAll('.nav a').forEach(a => {
-    const here = a.dataset.tab === tab;
-    a.classList.toggle('on', here);
-    if (here) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
-  });
+  if (isLocked() && page !== 'live' && page !== 'view') { history.replaceState(history.state, '', '#/live'); return routeInner(); } // screen lock: view only
+  const tab = tabOf(page);
+  drawNav();
+  $('#nav-back').classList.toggle('hidden', tab === 'live' && (page === 'view' || !arg || state.sites.length < 2)); // the live view is home; one camera has its own button
   $('#view').innerHTML = '';
   // the provider's staff see a customer's site as status only (the hub refuses them video, recordings and settings)
   if (statusOnlySite() && (page === 'view' || tab === 'playback' || tab === 'events' || tab === 'devices')) return renderSiteStatus();
@@ -190,13 +209,13 @@ function routeInner() {
   }
   if (page === 'audit' && state.me.role === 'admin') return renderAudit();
   if (page === 'storage' && state.me.role === 'admin') return renderStorage();
+  if (page === 'sites' && state.me.role === 'admin') return renderSites();
+  if (page === 'users' && state.me.role === 'admin') return renderUsers();
   if (tab === 'playback') return renderPlayback(arg ? decodeURIComponent(arg) : '');
   if (tab === 'events') return renderEvents();
   if (tab === 'overview') return renderOverview();
   if (tab === 'devices') return renderDevices();
-  if (tab === 'sites') return renderSites();
-  if (tab === 'users') return renderUsers();
-  if (tab === 'me') return renderMe();
+  if (tab === 'me') return renderMe(page === 'me' ? arg : '');
   return renderLiveHome();
 }
 window.addEventListener('hashchange', route);
@@ -210,7 +229,9 @@ document.addEventListener('click', e => {
 });
 
 async function loadSites() {
+  const before = state.sites.length;
   state.sites = await api('/api/sites');
+  if ((before > 1) !== (state.sites.length > 1)) drawNav(); // the first customer site adds the overview button
   if (!state.sites.some(s => s.id === state.siteId)) state.siteId = state.sites[0] ? state.sites[0].id : 'local';
 }
 

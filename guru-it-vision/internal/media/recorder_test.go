@@ -369,7 +369,7 @@ func TestRecorderWaitsWhenFFmpegMissing(t *testing.T) {
 	resetFFmpegCache()
 	defer func() { FFMPEG = old; resetFFmpegCache() }()
 	SyncRecorders(map[string]RecWant{testCam: {Src: "x"}})
-	if s, msg := recState(testCam); s != "waiting" || msg != "ยังไม่ได้ติดตั้ง FFmpeg (sudo apt install ffmpeg)" {
+	if s, msg := recState(testCam); s != "waiting" || msg != "ยังไม่ได้ติดตั้ง FFmpeg (เปิดตัวติดตั้งอีกครั้ง)" {
 		t.Errorf("state %q %q", s, msg)
 	}
 	if st := RecorderStatus(); st.FFmpeg {

@@ -111,7 +111,7 @@ function startJob(camId, job) {
   if (job.stopped) return;
   const dc = diskCheck();
   if (!dc.ok) { setState(job, 'waiting', dc.reason); return scheduleRestart(camId, job, 60000); }
-  if (!ffmpegAvailable()) { setState(job, 'waiting', 'ยังไม่ได้ติดตั้ง FFmpeg (sudo apt install ffmpeg)'); return scheduleRestart(camId, job, 60000); }
+  if (!ffmpegAvailable()) { setState(job, 'waiting', 'ยังไม่ได้ติดตั้ง FFmpeg (เปิดตัวติดตั้งอีกครั้ง)'); return scheduleRestart(camId, job, 60000); }
   try { fs.mkdirSync(camDir(camId), { recursive: true }); } catch (e) { setState(job, 'error', e.message); return scheduleRestart(camId, job, 60000); }
   const args = [
     '-hide_banner', '-loglevel', 'error', '-nostdin',

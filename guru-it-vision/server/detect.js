@@ -258,7 +258,7 @@ function stopLive(camId) {
 
 /** @returns a function that stops watching, or a string saying why live detection can't start */
 function watch(camId, src, listener) {
-  if (!available()) return 'เซิร์ฟเวอร์นี้ยังไม่ได้ติดตั้งส่วน AI (รัน install.sh อีกครั้ง)';
+  if (!available()) return 'เซิร์ฟเวอร์นี้ยังไม่ได้ติดตั้งส่วน AI (เปิดตัวติดตั้งอีกครั้ง)';
   if (!recorder.ffmpegAvailable()) return 'ยังไม่ได้ติดตั้ง FFmpeg';
   if (failure) return 'AI ทำงานไม่ได้: ' + failure;
   let s = live.get(camId);

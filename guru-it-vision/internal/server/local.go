@@ -91,7 +91,7 @@ func (s *Server) localAPI(w http.ResponseWriter, r *http.Request, p string, q ur
 	}
 	scoped := p == "/api/cameras" || p == "/api/stream.m3u8" || strings.HasPrefix(p, "/api/hls/") || p == "/api/brands" ||
 		strings.HasPrefix(p, "/api/devices") || strings.HasPrefix(p, "/api/recordings") || p == "/api/storage" ||
-		strings.HasPrefix(p, "/api/events") || p == "/api/detect/live" || p == "/api/ai" || p == "/api/detect/zone" ||
+		strings.HasPrefix(p, "/api/events") || p == "/api/detect/live" || p == "/api/ai" || p == "/api/ai/incident" || p == "/api/detect/zone" ||
 		strings.HasPrefix(p, "/api/notify")
 	if scoped {
 		if !siteAllowed(me, Local) {
@@ -131,6 +131,8 @@ func (s *Server) localAPI(w http.ResponseWriter, r *http.Request, p string, q ur
 		return true, s.detectZone(w, r, q, who)
 	case p == "/api/ai":
 		return true, s.aiAPI(w, r, who)
+	case p == "/api/ai/incident":
+		return true, s.incidentAPI(w, r, who)
 	case strings.HasPrefix(p, "/api/notify"):
 		return true, s.notifyAPI(w, r, p, who)
 	case p == "/api/events" && m == "GET":

@@ -190,18 +190,19 @@ type Status struct {
 
 // Updater finds, downloads, verifies and installs signed releases of this binary.
 type Updater struct {
-	Version    string           // running version (default Version)
-	Dir        string           // update work dir (default <data>/update)
-	ReleaseDir string           // releases this server publishes (default <data>/releases)
-	SourceFn   func() string    // update source URL (default settings.updateUrl / GIV_UPDATE_URL)
-	GOOS       string           // platform the packages are for (default runtime.GOOS)
-	GOARCH     string           // (default runtime.GOARCH)
-	ExePath    string           // binary to replace (default os.Executable)
-	SelfUpdate bool             // also enabled by GIV_SELF_UPDATE=1
-	HTTP       *http.Client     // default: no overall timeout, per-request contexts
-	Exit       func(code int)   // called after a successful install (default os.Exit)
-	ExitDelay  time.Duration    // grace so the HTTP reply gets out (default 1.5 s)
-	Now        func() time.Time // clock (tests)
+	Version    string                          // running version (default Version)
+	Dir        string                          // update work dir (default <data>/update)
+	ReleaseDir string                          // releases this server publishes (default <data>/releases)
+	SourceFn   func() string                   // update source URL (default settings.updateUrl / GIV_UPDATE_URL)
+	GOOS       string                          // platform the packages are for (default runtime.GOOS)
+	GOARCH     string                          // (default runtime.GOARCH)
+	ExePath    string                          // binary to replace (default os.Executable)
+	SelfUpdate bool                            // also enabled by GIV_SELF_UPDATE=1
+	HTTP       *http.Client                    // default: no overall timeout, per-request contexts
+	Exit       func(code int)                  // called after a successful install (default os.Exit)
+	ExitDelay  time.Duration                   // grace so the HTTP reply gets out (default 1.5 s)
+	Now        func() time.Time                // clock (tests)
+	Probe      func(exe, version string) error // tries the new program before the swap (default: run "giv version")
 
 	mu        sync.Mutex
 	state     string
@@ -495,16 +496,24 @@ func (u *Updater) applyPending() Result {
 	if otherPlatform(bin, u.goos(), u.goarch()) {
 		return bad("แพ็กเกจนี้สร้างสำหรับเครื่องคนละแบบ")
 	}
-	exe := u.ExePath
-	if exe == "" {
-		if exe, err = os.Executable(); err != nil {
-			return bad(err.Error())
-		}
-		if r, err := filepath.EvalSymlinks(exe); err == nil {
-			exe = r
-		}
+	exe, err := u.exePath()
+	if err != nil {
+		return bad(err.Error())
 	}
-	if err := replaceExe(exe, bin, u.goos() == "windows"); err != nil {
+	probe := u.Probe
+	if probe == nil {
+		probe = probeVersion
+	}
+	windows := u.goos() == "windows"
+	backup := exe + ".prev"
+	if windows {
+		backup = exe + ".old"
+	}
+	if err := u.saveTrial(trial{Version: ver, From: cur, Backup: backup}); err != nil {
+		return bad(err.Error())
+	}
+	if err := replaceExe(exe, bin, windows, func(tmp string) error { return probe(tmp, ver) }); err != nil {
+		_ = os.Remove(u.trialFile())
 		return bad(err.Error())
 	}
 	return u.finish(Result{OK: true, Version: ver, From: cur})
@@ -569,7 +578,8 @@ func extractPackage(pkg []byte, binName string) (bin []byte, version string, err
 // replaceExe atomically swaps the binary: write next to it, then rename. Windows cannot rename over
 // a running exe, so the old one is moved aside to <exe>.old first (restored if the swap fails);
 // elsewhere the old one is kept as <exe>.prev via a hard link when possible.
-func replaceExe(exe string, bin []byte, windows bool) error {
+// check gets the new file before anything is swapped; an error leaves the old program in place.
+func replaceExe(exe string, bin []byte, windows bool, check func(tmp string) error) error {
 	mode := os.FileMode(0o755)
 	if st, err := os.Stat(exe); err == nil {
 		mode = st.Mode().Perm() | 0o111
@@ -584,6 +594,9 @@ func replaceExe(exe string, bin []byte, windows bool) error {
 	}
 	if cerr := f.Close(); err == nil {
 		err = cerr
+	}
+	if err == nil {
+		err = check(tmp)
 	}
 	if err != nil {
 		os.Remove(tmp)
@@ -612,16 +625,9 @@ func replaceExe(exe string, bin []byte, windows bool) error {
 	return nil
 }
 
-// CleanupOld removes the <exe>.old left by a Windows update; call it at startup (best effort).
-func CleanupOld() {
-	if exe, err := os.Executable(); err == nil {
-		_ = os.Remove(exe + ".old")
-	}
-}
-
 // AutoApply checks, and installs a newer release without anyone clicking. Each version is tried once: a release
 // that fails to install, or does not change the running version, must not restart the server again and again.
-// shortcut: no automatic rollback if the new program crashes at start; add a health check before swapping if that happens.
+// A program that does not stay up is replaced by the previous one, see trial.go.
 func (u *Updater) AutoApply() {
 	st := u.Check()
 	if !st.CanApply || st.State != "available" || st.Latest == nil {

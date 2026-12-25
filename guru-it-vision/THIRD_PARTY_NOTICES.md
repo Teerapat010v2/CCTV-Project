@@ -15,6 +15,8 @@ offline package; see "FFmpeg" below).
 | Node.js | runs the AI helper (`ai/helper.js`) | MIT (the download also contains parts under other licences, listed in its own LICENSE file) | nodejs.org, checked by SHA-256 |
 | ONNX Runtime (`onnxruntime-node`) | runs the AI models | MIT | npm, version pinned in the installer |
 | YOLOX models (nano, tiny, s, m) | find people, vehicles and animals | Apache-2.0 | github.com/Megvii-BaseDetection/YOLOX, release 0.1.1rc0, checked by SHA-256 |
+| llama.cpp b13683 (only if the fire and crash watch is turned on) | runs the vision model | MIT; its package also has the LLVM OpenMP runtime (Apache-2.0 with LLVM exception, licence file kept next to it) | github.com/ggml-org/llama.cpp, checked by SHA-256 |
+| Qwen3.5-2B (only if the fire and crash watch is turned on) | looks for fire, smoke and crashes | Apache-2.0 | huggingface.co/unsloth/Qwen3.5-2B-GGUF (made by the Qwen team, converted by Unsloth), checked by SHA-256 |
 | WinSW (Windows only) | runs the server as a Windows service | MIT | github.com/winsw/winsw, version 2.12.0 |
 | Caddy (only if you turn on HTTPS) | HTTPS front door | Apache-2.0 | github.com/caddyserver/caddy |
 

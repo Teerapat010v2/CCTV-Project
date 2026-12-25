@@ -10,6 +10,7 @@ function bindLang(root) {
 
 async function renderLogin() {
   clearTimers();
+  if (document.body.classList.contains('wall') && !document.fullscreenElement) setWall(false); // signed out while watching sideways
   let appName = 'GuruView';
   try { appName = (await fetch('/api/public').then(r => r.json())).appName; } catch { /* offline */ }
   document.title = appName;
@@ -54,7 +55,7 @@ async function renderLogin() {
 function licenseWarning() {
   const l = state.me.license;
   if (!l || !l.expires || l.daysLeft > 15) return '';
-  return `<a class="lic-warn" href="#/me"><span>รหัสใช้งานใกล้หมดอายุ ใช้ได้ถึงวันที่</span> <b>${esc(l.expires)}</b></a>`;
+  return `<a class="lic-warn" href="#/me/license"><span>รหัสใช้งานใกล้หมดอายุ ใช้ได้ถึงวันที่</span> <b>${esc(fmtDate(l.expires))}</b></a>`;
 }
 
 function licenseForm() {

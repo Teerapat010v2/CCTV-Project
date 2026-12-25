@@ -85,6 +85,7 @@ func newEnv(t *testing.T, curVersion string) *env {
 		Version: curVersion, Dir: filepath.Join(tmp, "update"), ReleaseDir: e.rel, SourceFn: func() string { return e.srv.URL + "/" },
 		GOOS: "linux", GOARCH: "amd64", ExePath: e.exe, SelfUpdate: true, ExitDelay: time.Millisecond,
 		Exit: func(c int) { e.exit <- c }, state: "idle",
+		Probe: func(string, string) error { return nil },
 	}
 	return e
 }
@@ -273,7 +274,7 @@ func TestReplaceExeWindowsStrategy(t *testing.T) {
 	d := t.TempDir()
 	exe := filepath.Join(d, "giv.exe")
 	os.WriteFile(exe, []byte("old"), 0o755)
-	if err := replaceExe(exe, []byte("new"), true); err != nil {
+	if err := replaceExe(exe, []byte("new"), true, func(string) error { return nil }); err != nil {
 		t.Fatal(err)
 	}
 	if b, _ := os.ReadFile(exe); string(b) != "new" {

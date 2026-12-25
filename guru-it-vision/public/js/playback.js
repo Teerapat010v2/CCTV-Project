@@ -29,18 +29,18 @@ async function renderPlayback(camArg) {
     <div class="toolbar">
       <select class="input pb-cam" data-cam>${state.cameras.map(c => `<option value="${esc(c.id)}" ${c.id === pb.cam ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select>
       <div class="spacer"></div>
-      <button class="icon-btn" data-day="-1" aria-label="วันก่อน">${ICON.prev}</button>
+      <div class="pb-day"><button class="icon-btn" data-day="-1" aria-label="วันก่อน">${ICON.prev}</button>
       <input class="input pb-date" type="date" data-date value="${pb.date}" max="${localDate(new Date())}">
-      <button class="icon-btn" data-day="1" aria-label="วันถัดไป">${ICON.chev}</button>
+      <button class="icon-btn" data-day="1" aria-label="วันถัดไป">${ICON.chev}</button></div>
     </div>
     <div class="pb-stage">
       <video playsinline muted data-video></video>
-      <div class="pb-clock" data-clock>--:--:--</div>
+      <div class="pb-clock hidden" data-clock></div>
       <div class="tile-msg hidden" data-msg></div>
     </div>
     <div class="pb-controls">
       <button class="pill" data-act="back30">−30 วิ</button>
-      <button class="pill on" data-act="play">เล่น</button>
+      <button class="pill on" data-act="play" title="เล่น" aria-label="เล่น">${ICON.play}</button>
       <button class="pill" data-act="fwd30">+30 วิ</button>
       <div class="seg">${[1, 2, 4, 8].map(s => `<button data-speed="${s}" class="${pb.speed === s ? 'on' : ''}">${s}x</button>`).join('')}</div>
       <div class="spacer"></div>
@@ -85,8 +85,12 @@ async function renderPlayback(camArg) {
     const r = e.currentTarget.getBoundingClientRect();
     e.currentTarget.title = fmtClock(dayStart() + ((e.clientX - r.left) / r.width) * 86400000).slice(0, 5);
   };
-  video.addEventListener('play', () => { $('[data-act="play"]', view).textContent = 'หยุด'; });
-  video.addEventListener('pause', () => { $('[data-act="play"]', view).textContent = 'เล่น'; });
+  const playBtn = (icon, label) => {
+    const b = $('[data-act="play"]', view);
+    if (b) { b.innerHTML = icon; b.title = label; b.setAttribute('aria-label', label); }
+  };
+  video.addEventListener('play', () => playBtn(ICON.pause, 'หยุดชั่วคราว'));
+  video.addEventListener('pause', () => playBtn(ICON.play, 'เล่น'));
   video.addEventListener('timeupdate', updateHead);
   video.addEventListener('ended', () => {
     const i = pb.segs.indexOf(pb.cur);
@@ -141,8 +145,9 @@ async function loadDay() {
   }
   loadMarkers(from);
   const total = pb.segs.reduce((a, s) => a + (s.end - s.start), 0);
+  const mins = Math.max(1, Math.round(total / 60000));
   $('[data-summary]').textContent = pb.segs.length
-    ? `มีภาพบันทึกรวม ${(total / 3600000).toFixed(1)} ชั่วโมงในวันนี้ — กดบนแถบเวลาเพื่อเลือกช่วงที่ต้องการดู`
+    ? `มีภาพบันทึก ${mins >= 60 ? Math.floor(mins / 60) + ' ชม. ' : ''}${mins % 60} นาที — กดบนแถบเวลาเพื่อเลือกช่วงที่ต้องการดู`
     : 'ไม่มีภาพบันทึกในวันนี้';
   const cam = state.cameras.find(c => c.id === pb.cam) || {};
   if (cam.codecMain === 'H265' && !CAN_HEVC) showMsg('ภาพบันทึกของกล้องนี้เป็น H.265 ซึ่งเบราว์เซอร์นี้เล่นไม่ได้ — ตั้งกล้องเป็น H.264 หรือดาวน์โหลดคลิปไปเปิดด้วย VLC');
@@ -177,10 +182,11 @@ function updateHead() {
   const head = $('[data-head]');
   const clock = $('[data-clock]');
   if (!head) return;
-  if (!pb.cur) { head.classList.add('hidden'); if (clock) clock.textContent = '--:--:--'; return; }
+  if (!pb.cur) { head.classList.add('hidden'); if (clock) clock.classList.add('hidden'); return; }
   const ms = currentMs();
   head.classList.remove('hidden');
   head.style.left = `${Math.min(100, Math.max(0, (ms - dayStart()) / 864000))}%`;
+  if (clock) clock.classList.remove('hidden');
   if (clock) clock.textContent = `${pb.date.split('-').reverse().join('/')} ${fmtClock(ms)}`;
 }
 

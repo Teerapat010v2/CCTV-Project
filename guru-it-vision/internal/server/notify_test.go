@@ -81,7 +81,7 @@ func TestNotifyEventFilterAndCooldown(t *testing.T) {
 	defer srv.Close()
 	telegramAPI = srv.URL
 	store.SetSettings(store.Obj{"notify": map[string]any{"telegramToken": "T", "telegramChat": "5", "labels": "person", "cooldown": float64(60)}})
-	s := &Server{}
+	s := &Server{ctx: context.Background()}
 	ev := func(at int64, labels ...string) media.Event {
 		return media.Event{T: at, Labels: labels, Counts: map[string]int{"person": 1}, Score: 90, Thumb: "x.jpg"}
 	}
@@ -106,5 +106,36 @@ func TestNotifyEventFilterAndCooldown(t *testing.T) {
 	defer mu.Unlock()
 	if n != 3 {
 		t.Fatalf("want 3 alerts, got %d", n)
+	}
+}
+
+// A fire must be sent even when "fire" is not in the object list and another alert just went out.
+func TestIncidentAlertIgnoresCooldown(t *testing.T) {
+	store.DataDir = t.TempDir()
+	got := make(chan string, 4)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		got <- string(b)
+	}))
+	defer srv.Close()
+	oldLine := lineAPI
+	lineAPI = srv.URL
+	t.Cleanup(func() { lineAPI = oldLine; store.SetSettings(store.Obj{"notify": nil}) })
+	store.SetSettings(store.Obj{"notify": map[string]any{"lineToken": "LT", "lineTo": "U" + strings.Repeat("a", 32), "labels": "car"}})
+	s := &Server{ctx: context.Background()}
+	now := time.Now().UnixMilli()
+	s.notifyEvent("cam_0000beef_1", media.Event{T: now, Labels: []string{"car"}, Counts: map[string]int{"car": 1}})
+	s.notifyEvent("cam_0000beef_1", media.Event{T: now + 1, Labels: []string{"fire"}, Counts: map[string]int{"fire": 1}})
+	all := ""
+	for range 2 {
+		select {
+		case b := <-got:
+			all += b
+		case <-time.After(5 * time.Second):
+			t.Fatalf("only got %q", all)
+		}
+	}
+	if !strings.Contains(all, "รถยนต์") || !strings.Contains(all, "ไฟไหม้") {
+		t.Fatalf("alerts: %q", all)
 	}
 }

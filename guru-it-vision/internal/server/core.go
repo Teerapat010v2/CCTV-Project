@@ -233,7 +233,7 @@ func siteAllowed(p *Principal, siteID string) bool {
 	return false
 }
 
-var adminSitePath = regexp.MustCompile(`^/api/(update/(check|apply)|devices/(test|discover|set-ip|activate|[a-f0-9]{8}|[a-f0-9]{8}/info|[a-f0-9]{8}/(set-codec|camera)))$`)
+var adminSitePath = regexp.MustCompile(`^/api/(update/(check|apply)|devices/(test|discover|set-ip|activate|[a-f0-9]{8}|[a-f0-9]{8}/info|[a-f0-9]{8}/(set-codec|camera|record)))$`)
 
 // hubView: the customer lets people sign in at the central server watch this server's cameras (off until the
 // customer's administrator turns it on).
@@ -284,7 +284,7 @@ func siteActionAllowed(method, path, role string) bool {
 		return false
 	}
 	switch path {
-	case "/api/brands", "/api/devices", "/api/storage", "/api/ai", "/api/detect/zone", "/api/update", "/api/notify", "/api/notify/test":
+	case "/api/brands", "/api/devices", "/api/storage", "/api/ai", "/api/ai/incident", "/api/detect/zone", "/api/update", "/api/notify", "/api/notify/test":
 		return true
 	}
 	return adminSitePath.MatchString(path)

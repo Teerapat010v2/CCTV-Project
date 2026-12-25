@@ -154,9 +154,9 @@ func (s *Server) storageStatus() store.Obj {
 	_ = json.Unmarshal(raw, &out)
 	set := store.Settings()
 	out["retentionDays"], out["reserveGB"] = set["retentionDays"], set["reserveGB"]
-	names := map[string]string{}
+	known := map[string]store.Obj{}
 	for _, c := range s.cameraList() {
-		names[store.Str(c, "id")] = store.Str(c, "name")
+		known[store.Str(c, "id")] = c
 	}
 	var ids, more []string
 	seen := map[string]bool{}
@@ -167,17 +167,22 @@ func (s *Server) storageStatus() store.Obj {
 	for id := range st.Usage {
 		if !seen[id] {
 			more = append(more, id)
+			seen[id] = true
+		}
+	}
+	for id := range known { // not recorded so far: listed too, so recording can be turned on there
+		if !seen[id] {
+			more = append(more, id)
 		}
 	}
 	sort.Strings(ids)
 	sort.Strings(more)
 	cams := []store.Obj{}
 	for _, id := range append(ids, more...) {
-		name := names[id]
-		if name == "" {
-			name = id + " (ลบแล้ว)"
+		e := store.Obj{"id": id, "name": id + " (ลบแล้ว)"}
+		if c := known[id]; c != nil {
+			e["name"], e["deviceId"], e["record"] = c["name"], c["deviceId"], c["record"]
 		}
-		e := store.Obj{"id": id, "name": name}
 		if rec, ok := st.Recorders[id]; ok {
 			e["state"], e["error"], e["since"] = rec.State, rec.Error, rec.Since
 		} else {

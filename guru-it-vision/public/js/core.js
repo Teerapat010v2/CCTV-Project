@@ -10,7 +10,9 @@ const ICON = {
   devices: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 7h12v10H3z"/><path d="M15 10.5 21 7v10l-6-3.5"/></svg>',
   sites: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>',
   users: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><path d="M16 4.8a3.5 3.5 0 0 1 0 6.4M18.5 14.8c1.6.8 2.6 2.6 3 5.2"/></svg>',
-  me: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4.2 4.1-6.5 8-6.5s7 2.3 8 6.5"/></svg>',
+  me: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M10.3 3h3.4l.5 2.6 1.9 1.1 2.5-.9 1.7 3-2 1.7v2.9l2 1.7-1.7 3-2.5-.9-1.9 1.1-.5 2.7h-3.4l-.5-2.7-1.9-1.1-2.5.9-1.7-3 2-1.7v-2.9l-2-1.7 1.7-3 2.5.9 1.9-1.1z"/></svg>',
+  play: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l12.5-7.5z"/></svg>',
+  pause: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M6.5 5h4v14h-4zM13.5 5h4v14h-4z"/></svg>',
   plus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
   back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>',
   close: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>',
@@ -45,19 +47,92 @@ let timers = [];
 /* ------------------------------------------------------------ wall mode (whole page full screen) and keep-awake */
 let wake = null;
 async function syncWake() {
-  const want = (localStorage.giv_awake === '1' || document.fullscreenElement) && !document.hidden && /^#\/(live|view)/.test(location.hash || '#/live');
+  const want = (localStorage.giv_awake === '1' || document.body.classList.contains('wall')) && !document.hidden && /^#\/(live|view)/.test(location.hash || '#/live');
   try {
     if (want && !wake && navigator.wakeLock) { wake = await navigator.wakeLock.request('screen'); wake.onrelease = () => { wake = null; }; }
     else if (!want && wake) { await wake.release(); wake = null; }
   } catch { /* denied (battery saver, or not https) */ }
 }
-function toggleWall() {
-  if (document.fullscreenElement) document.exitFullscreen();
-  else document.documentElement.requestFullscreen().catch(() => {});
+// On a phone or tablet, full screen is landscape: the browser turns the screen (Android), or CSS turns the
+// page while the device is held upright (iPhone: no page full screen there, and rotation may be locked).
+const isTouch = () => matchMedia('(pointer: coarse)').matches;
+const isTurned = () => document.body.classList.contains('turned') && matchMedia('(orientation: portrait)').matches;
+let autoWall = false;
+function setWall(on) {
+  const c = document.body.classList, touch = on && isTouch();
+  autoWall = false;
+  c.toggle('wall', on);
+  c.toggle('wall-touch', touch);
+  c.remove('turned');
+  showBars();
+  if (touch) {
+    const handheld = Math.min(screen.width, screen.height) <= 1024; // an upright touch monitor on a wall is not turned
+    const turn = () => { if (handheld && c.contains('wall-touch')) c.add('turned'); };
+    if (document.fullscreenElement && screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(turn);
+    else turn();
+  }
+  syncWake();
 }
-document.addEventListener('fullscreenchange', () => { document.body.classList.toggle('wall', !!document.fullscreenElement); syncWake(); });
+function toggleWall() {
+  const page = document.documentElement;
+  if (document.fullscreenElement) document.exitFullscreen();
+  else if (page.requestFullscreen) page.requestFullscreen().catch(() => {});
+  else setWall(!document.body.classList.contains('wall'));
+}
+document.addEventListener('fullscreenchange', () => setWall(!!document.fullscreenElement));
+// Turning a phone on its side while watching one camera hides the bars without pressing anything, like a video app.
+function followPhone() {
+  if (document.fullscreenElement) return;
+  const o = screen.orientation; // not a media query: the on-screen keyboard makes an upright page "landscape" too
+  const want = isTouch() && Math.min(screen.width, screen.height) < 500 && !!o && o.type.startsWith('landscape') && /^#\/view/.test(location.hash);
+  if (want && !document.body.classList.contains('wall')) { setWall(true); autoWall = true; }
+  else if (!want && autoWall) setWall(false);
+}
+if (screen.orientation && screen.orientation.addEventListener) screen.orientation.addEventListener('change', followPhone);
+window.addEventListener('load', followPhone);
+
+// Full screen works like a video player: the bars lie over the picture, go away after 3 seconds without
+// movement, and come back when the mouse moves, a key is pressed or the screen is tapped.
+let bareTimer, byTouch = false, mouseAt = '';
+function showBars() {
+  const c = document.body.classList;
+  c.remove('bare');
+  clearTimeout(bareTimer);
+  if (!c.contains('wall')) return;
+  bareTimer = setTimeout(() => {
+    if (!byTouch && $('.single header:hover, .singlebar:hover, .livebar:hover')) showBars(); // the mouse rests on a button
+    else c.add('bare');
+  }, 3000);
+}
+document.addEventListener('pointermove', e => {
+  const at = e.screenX + ',' + e.screenY;
+  if (e.pointerType !== 'mouse' || at === mouseAt) return; // browsers also report a still mouse when the page changes under it
+  mouseAt = at;
+  byTouch = false;
+  if (document.body.classList.contains('wall')) showBars();
+}, { passive: true });
+document.addEventListener('pointerdown', e => { byTouch = e.pointerType !== 'mouse'; }, { capture: true, passive: true });
+document.addEventListener('keydown', () => { if (document.body.classList.contains('wall')) showBars(); }, true);
+document.addEventListener('click', e => {
+  const c = document.body.classList;
+  if (!c.contains('wall') || isLocked()) return;
+  if (!byTouch) return showBars();
+  const picture = e.target.closest('.stage, .view') && !e.target.closest('.zone-edit, .livebar, .site-chips');
+  // the pages where the bars hide; on others (playback) the first tap must already work
+  const covered = /^#\/(live|view)/.test(location.hash || '#/live');
+  if (picture && covered && c.contains('bare')) { e.preventDefault(); e.stopPropagation(); showBars(); } // this tap only brings the bars back
+  else if (picture && e.target.closest('.stage')) { clearTimeout(bareTimer); c.add('bare'); }
+  else showBars();
+}, true);
 document.addEventListener('visibilitychange', syncWake);
-window.addEventListener('hashchange', syncWake);
+window.addEventListener('hashchange', () => {
+  // other pages need the menu, and are read upright
+  if (document.body.classList.contains('wall-touch') && !/^#\/(live|view)/.test(location.hash || '#/live')) {
+    if (document.fullscreenElement) document.exitFullscreen(); else setWall(false);
+  }
+  followPhone();
+  syncWake();
+});
 document.addEventListener('keydown', e => {
   if (!$('.single') || isLocked() || e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
   const act = { ArrowLeft: 'prevcam', ArrowRight: 'nextcam', f: 'full', s: 'snap' }[e.key];
@@ -118,5 +193,8 @@ const statusDot = (v, problem) => `<span class="dot ${dotClass(v, problem)}" rol
 
 function fmtTime(iso) {
   const d = new Date(iso);
-  return d.toLocaleString(i18n.locale, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  const year = d.getFullYear() === new Date().getFullYear() ? {} : { year: 'numeric' }; // recordings and logs outlive New Year
+  return d.toLocaleString(i18n.locale, { day: 'numeric', month: 'short', ...year, hour: '2-digit', minute: '2-digit', second: '2-digit' });
 }
+// '2027-12-23' -> 23 ธ.ค. 2027
+const fmtDate = ymd => new Date(`${ymd}T00:00:00`).toLocaleDateString(i18n.locale, { day: 'numeric', month: 'short', year: 'numeric' });

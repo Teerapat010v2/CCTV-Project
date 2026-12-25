@@ -112,7 +112,7 @@ func startJob(camID string, job *recJob) {
 		return
 	}
 	if !FFmpegAvailable() {
-		fail("waiting", "ยังไม่ได้ติดตั้ง FFmpeg (sudo apt install ffmpeg)")
+		fail("waiting", "ยังไม่ได้ติดตั้ง FFmpeg (เปิดตัวติดตั้งอีกครั้ง)")
 		return
 	}
 	if err := os.MkdirAll(camDir(camID), 0o755); err != nil {
@@ -240,6 +240,16 @@ func SyncRecorders(wanted map[string]RecWant) {
 	}
 }
 
+// LastFootage is when the newest file of a camera was last written (zero: no footage).
+func LastFootage(camID string) time.Time {
+	if files := listFiles(camID); len(files) > 0 {
+		if st, err := os.Stat(filepath.Join(camDir(camID), files[len(files)-1])); err == nil {
+			return st.ModTime()
+		}
+	}
+	return time.Time{}
+}
+
 // Watchdog restarts a recorder that is "running" but has not written for 2 minutes. Call it every 30 s.
 func Watchdog() {
 	recMu.Lock()
@@ -255,14 +265,9 @@ func Watchdog() {
 	}
 	recMu.Unlock()
 	for _, it := range list {
-		var newest int64
-		if files := listFiles(it.id); len(files) > 0 {
-			if st, err := os.Stat(filepath.Join(camDir(it.id), files[len(files)-1])); err == nil {
-				newest = st.ModTime().UnixMilli()
-			}
-		}
+		newest := LastFootage(it.id)
 		recMu.Lock()
-		if nowMs()-newest > 120000 {
+		if time.Since(newest) > 120*time.Second {
 			if it.job.proc != nil {
 				_ = it.job.proc.Kill()
 			}

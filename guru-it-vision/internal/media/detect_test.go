@@ -394,7 +394,7 @@ func TestStatusJSONShapeAndUnavailable(t *testing.T) {
 		}
 	}
 	stop, msg := Watch(testCam, testCam+"_sub", func(any) {})
-	if stop != nil || msg != "เซิร์ฟเวอร์นี้ยังไม่ได้ติดตั้งส่วน AI (รัน install.sh อีกครั้ง)" {
+	if stop != nil || msg != "เซิร์ฟเวอร์นี้ยังไม่ได้ติดตั้งส่วน AI (เปิดตัวติดตั้งอีกครั้ง)" {
 		t.Errorf("Watch = %v %q", stop == nil, msg)
 	}
 	// SyncDetect with the AI missing starts nothing

@@ -6,10 +6,12 @@ import (
 	"math"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"sync"
 	"time"
 
+	"giv/internal/cam"
 	"giv/internal/media"
 	"giv/internal/store"
 )
@@ -151,7 +153,65 @@ func (s *Server) aiAPI(w http.ResponseWriter, r *http.Request, who store.Obj) er
 	return nil
 }
 
-func (s *Server) syncDetect() { media.SyncDetect(s.detectWanted()) }
+func (s *Server) syncDetect() {
+	media.SyncDetect(s.detectWanted())
+	media.SyncIncident(s.incidentWanted())
+}
+
+// incidentWanted leaves out cameras that do not answer: each one would hold up the look at the next for seconds.
+func (s *Server) incidentWanted() map[string]string {
+	out := s.detectWanted()
+	for _, d := range store.Devices() {
+		if id := store.Str(d, "id"); s.onlineState(id) == false {
+			for c := 1; c <= cam.ChannelCount(d); c++ {
+				delete(out, streamBase(id, c))
+			}
+		}
+	}
+	return out
+}
+
+// startIncident applies the saved incident settings: {"on":true,"labels":"fire,smoke"}.
+func startIncident() {
+	c, _ := store.Settings()["incident"].(map[string]any)
+	media.SetIncident(c["on"] == true && media.IncidentSupported(), strings.Split(store.Str(c, "labels"), ","))
+}
+
+func (s *Server) incidentAPI(w http.ResponseWriter, r *http.Request, who store.Obj) error {
+	switch r.Method {
+	case "PUT":
+		b, err := readJSON(r)
+		if err != nil {
+			return err
+		}
+		var labels []string
+		asked, _ := b["labels"].([]any)
+		for _, l := range media.IncidentLabels {
+			if slices.Contains(asked, any(l)) {
+				labels = append(labels, l)
+			}
+		}
+		on := b["on"] == true
+		if on && !media.IncidentSupported() {
+			return fail(400, "ใช้ได้เฉพาะ Windows 64 บิต")
+		}
+		if on && !media.FFmpegAvailable() {
+			return fail(400, "ยังไม่ได้ติดตั้ง FFmpeg")
+		}
+		if on && len(labels) == 0 {
+			return fail(400, "เลือกเหตุที่ต้องการให้แจ้งอย่างน้อย 1 อย่าง")
+		}
+		store.SetSettings(store.Obj{"incident": map[string]any{"on": on, "labels": strings.Join(labels, ",")}})
+		s.audit("settings", who, store.Obj{"action": "ai incident " + map[bool]string{true: "on", false: "off"}[on]})
+		media.SyncIncident(s.incidentWanted())
+		startIncident()
+	case "GET":
+	default:
+		return fail(405, "Method Not Allowed")
+	}
+	send(w, 200, media.Incident())
+	return nil
+}
 
 func (s *Server) eventsList(w http.ResponseWriter, q url.Values) error {
 	from, to := parseJSDate(q.Get("from")), parseJSDate(q.Get("to"))

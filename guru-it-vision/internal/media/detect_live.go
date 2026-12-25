@@ -104,7 +104,7 @@ func stopLiveLocked(camID string) {
 // Thai reason why live detection cannot start.
 func Watch(camID, src string, push func(any)) (stop func(), errMsg string) {
 	if !aiAvailable() {
-		return nil, "เซิร์ฟเวอร์นี้ยังไม่ได้ติดตั้งส่วน AI (รัน install.sh อีกครั้ง)"
+		return nil, "เซิร์ฟเวอร์นี้ยังไม่ได้ติดตั้งส่วน AI (เปิดตัวติดตั้งอีกครั้ง)"
 	}
 	if !FFmpegAvailable() {
 		return nil, "ยังไม่ได้ติดตั้ง FFmpeg"

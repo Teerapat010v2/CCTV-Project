@@ -1,7 +1,7 @@
 'use strict';
 /* ------------------------------------------------------------ devices (admin, per site) */
 async function renderDevices() {
-  setTitle('อุปกรณ์');
+  setTitle('กล้อง');
   await loadSites().catch(() => {});
   const view = $('#view');
   const base = siteBase();
@@ -29,17 +29,17 @@ async function renderDevices() {
           ${statusDot(d.online, d.problem)}
           <span class="main">
             <div class="name">${esc(d.name)}</div>
-            <div class="meta">${esc(brandLabel(d.brand))} · ${esc(d.host || 'URL กำหนดเอง')}${d.channels > 1 ? ` · ${d.channels} ช่อง` : ''}${d.enabled === false ? ' · ปิดใช้งาน' : ''}</div>
-            ${d.info && (d.info.model || d.info.serial) ? `<div class="meta">${esc([d.info.manufacturer, d.info.model].filter(Boolean).join(' '))}${d.info.serial ? ' · S/N ' + esc(d.info.serial) : ''}</div>` : ''}
+            <div class="meta">${esc([brandLabel(d.brand), d.host].filter(Boolean).join(' · '))}${d.channels > 1 ? ` · ${d.channels} ช่อง` : ''}${d.enabled === false ? ' · ปิดใช้งาน' : ''}</div>
+            ${d.info && d.info.model ? `<div class="meta">${esc([d.info.manufacturer, d.info.model].filter(Boolean).join(' '))}${megapixels(d.info.main) ? ' · ' + megapixels(d.info.main) : ''}</div>` : ''}
             ${d.problem && d.problem !== 'offline' ? `<div class="meta bad-text">⚠ ${esc(PROBLEM_TEXT[d.problem])} — กดเพื่อแก้ไข</div>` : ''}
           </span>
           <span class="chev">${ICON.chev}</span>
         </button>`).join('')}
       </div>`).join('')
-    : `<div class="empty-state"><div>ยังไม่มีอุปกรณ์${currentSite() && state.sites.length > 1 ? 'ใน ' + esc(currentSite().name) : ''}</div>
+    : `<div class="empty-state"><div>ยังไม่มีกล้อง${currentSite() && state.sites.length > 1 ? 'ใน ' + esc(currentSite().name) : ''}</div>
         <button class="btn" data-scan>${ICON.search} สแกนหากล้องในเครือข่าย</button>
         <div>หรือกดปุ่ม + เพื่อใส่ข้อมูลกล้องเอง</div></div>`);
-  view.insertAdjacentHTML('beforeend', `<button class="fab" aria-label="เพิ่มอุปกรณ์เอง">${ICON.plus}</button>`);
+  view.insertAdjacentHTML('beforeend', `<button class="fab" aria-label="เพิ่มกล้องเอง" title="เพิ่มกล้องเอง">${ICON.plus}</button>`);
   bindSitePicker(view, renderDevices);
   $('.fab', view).onclick = () => deviceForm(null, list, brands);
   view.querySelectorAll('[data-scan]').forEach(b => b.onclick = () => scanSheet(list, brands));
@@ -170,6 +170,9 @@ function activateSheet(x, list, brands) {
   }
 }
 
+// The IP ending keeps two cameras of the same model apart.
+const scanName = x => (x.name || x.model ? `${x.name || x.model} (.${x.ip.split('.').pop()})` : `กล้อง ${x.ip.split('.').pop()}`);
+
 function openAddFromScan(x, list, brands, pass) {
   const brand = x.brand || 'onvif';
   const bInfo = brands.find(v => v.id === brand) || {};
@@ -177,7 +180,7 @@ function openAddFromScan(x, list, brands, pass) {
     brand,
     host: x.ip,
     port: brand === 'onvif' ? x.onvifPort : bInfo.port,
-    name: x.model || x.name || `กล้อง ${x.ip.split('.').pop()}`,
+    name: scanName(x),
     channels: x.channels || 1,
     ...(pass ? { pass } : {}),
   });
@@ -227,7 +230,7 @@ function bulkAddSheet(devs, list, brands, onDone) {
       res.textContent = 'กำลังเชื่อมต่อ…';
       const multi = x.nvr || (x.channels || 0) > 1;
       const body = {
-        name: x.model ? `${x.model} (.${x.ip.split('.').pop()})` : `กล้อง ${x.ip.split('.').pop()}`,
+        name: scanName(x),
         site: form.site.value, brand: multi ? (x.brand || 'hikvision') : 'auto', host: x.ip, port: x.rtspPort || 554,
         channels: x.channels || 1, user: form.user.value, pass: form.pass.value,
         enabled: true, record: form.record.checked, detect: form.detect.checked, recordQuality: 'main', autoName: true,
@@ -266,18 +269,7 @@ function bindFoundRows(container, devs, list, brands) {
   container.querySelectorAll('[data-activate]').forEach(b => b.onclick = () => activateSheet(devs[Number(b.dataset.activate)], list, brands));
   const addable = devs.filter(x => !x.added && !x.otherSubnet && x.activated !== false);
   container.querySelectorAll('[data-add-all]').forEach(b => b.onclick = () => bulkAddSheet(addable, list, brands, renderDevices));
-  container.querySelectorAll('[data-add]').forEach(b => b.onclick = () => {
-    const x = devs[Number(b.dataset.add)];
-    const brand = x.brand || 'onvif';
-    const bInfo = brands.find(v => v.id === brand) || {};
-    deviceForm(null, list, brands, {
-      brand,
-      host: x.ip,
-      port: brand === 'onvif' ? x.onvifPort : bInfo.port,
-      name: x.model || x.name || `กล้อง ${x.ip.split('.').pop()}`,
-      channels: x.channels || 1,
-    });
-  });
+  container.querySelectorAll('[data-add]').forEach(b => b.onclick = () => openAddFromScan(devs[Number(b.dataset.add)], list, brands));
 }
 
 // Each site scans its own network as soon as its Devices page opens (cached for 3 minutes).

@@ -93,7 +93,7 @@ function inviteSheet() {
     </form>`);
   const form = $('form', sheet);
   const showNote = noteSetter(sheet);
-  $('[data-url]', sheet).onclick = () => { closeSheet(); siteForm(null); };
+  $('[data-url]', sheet).onclick = () => siteForm(null);
   form.onsubmit = async e => {
     e.preventDefault();
     try {

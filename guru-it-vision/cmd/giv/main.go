@@ -32,7 +32,9 @@ func main() {
 	if len(os.Args) > 1 {
 		os.Exit(cli(os.Args[1:]))
 	}
-	hub.CleanupOld() // the previous binary a Windows self-update moved aside
+	if hub.DefaultUpdater.StartTrial() { // the version just installed keeps stopping: the previous one is back
+		os.Exit(hub.ExitCodeRestart)
+	}
 	srv := server.New(server.ConfigFromEnv(public.FS))
 	done := make(chan struct{})
 	go func() {

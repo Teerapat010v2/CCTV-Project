@@ -4,8 +4,9 @@ const OBJECTS = {
   person: 'คน', car: 'รถยนต์', motorcycle: 'มอเตอร์ไซค์', truck: 'รถกระบะ/บรรทุก', bus: 'รถบัส', bicycle: 'จักรยาน',
   dog: 'หมา', cat: 'แมว', bird: 'นก', cow: 'วัว', horse: 'ม้า', sheep: 'แกะ', elephant: 'ช้าง',
 };
+const INCIDENTS = { fire: 'ไฟไหม้', smoke: 'ควัน', crash: 'รถชน' };
 const OBJECT_GROUPS = [
-  ['', 'ทั้งหมด'], ['person', 'คน'], ['car', 'รถยนต์'], ['motorcycle', 'มอเตอร์ไซค์'], ['truck', 'รถกระบะ/บรรทุก'],
+  ['', 'ทั้งหมด'], ['fire,smoke,crash', 'เหตุฉุกเฉิน'], ['person', 'คน'], ['car', 'รถยนต์'], ['motorcycle', 'มอเตอร์ไซค์'], ['truck', 'รถกระบะ/บรรทุก'],
   ['bus', 'รถบัส'], ['bicycle', 'จักรยาน'], ['dog,cat,bird,cow,horse,sheep,elephant', 'สัตว์'],
 ];
 const ev = { date: localDate(new Date()), cam: '', labels: '' };
@@ -14,7 +15,7 @@ function eventsUrl(from, cam, labels) {
   return `${siteBase()}/api/events?from=${new Date(from).toISOString()}&to=${new Date(from + 86400000).toISOString()}` +
     (cam ? `&cam=${encodeURIComponent(cam)}` : '') + (labels ? `&labels=${labels}` : '');
 }
-const eventText = e => e.labels.map(l => `${OBJECTS[l] || l}${e.counts && e.counts[l] > 1 ? ' ×' + e.counts[l] : ''}`).join(', ');
+const eventText = e => e.labels.map(l => `${OBJECTS[l] || INCIDENTS[l] || l}${e.counts && e.counts[l] > 1 ? ' ×' + e.counts[l] : ''}`).join(', ');
 
 async function loadMarkers(from) {
   const bar = $('[data-bar]');
@@ -81,7 +82,7 @@ async function renderEvents() {
   }
   const ai = r.ai || {};
   const aiCard = state.me.role === 'admin' && ai.installed ? aiLevelCard(ai) : '';
-  const warn = !ai.installed ? 'เซิร์ฟเวอร์นี้ยังไม่ได้ติดตั้งส่วน AI — รัน install.sh อีกครั้งแล้วตอบ Y ที่คำถามติดตั้ง AI'
+  const warn = !ai.installed ? 'ยังไม่ได้ติดตั้ง AI ที่จับคน รถ และสัตว์ — เปิดตัวติดตั้ง GuruView อีกครั้งแล้วเลือกติดตั้ง AI'
     : !ai.ffmpeg ? 'ยังไม่ได้ติดตั้ง FFmpeg' : ai.error ? 'AI ทำงานไม่ได้: ' + ai.error : '';
   view.innerHTML = `
     ${sitePicker()}
@@ -97,7 +98,7 @@ async function renderEvents() {
     ${r.events.length ? `<div class="ev-grid">${r.events.map((e, i) => `
       <button class="ev-card" data-ev="${i}">
         <img loading="lazy" alt="" src="${siteBase()}/api/events/thumb?cam=${encodeURIComponent(e.cam)}&name=${encodeURIComponent(e.thumb)}">
-        <div class="name">${esc(eventText(e))}</div>
+        <div class="name ${e.labels.some(l => INCIDENTS[l]) ? 'alarm' : ''}">${esc(eventText(e))}</div>
         <div class="meta">${fmtClock(e.t)} · ${esc(e.camera)}</div>
       </button>`).join('')}</div>` : '<div class="empty-state">ไม่พบเหตุการณ์ตามที่เลือก</div>'}`;
   bindAiLevel(view);

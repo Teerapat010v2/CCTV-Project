@@ -111,6 +111,7 @@ func (s *Server) cameraList() []store.Obj {
 			out = append(out, store.Obj{
 				"id": streamBase(id, c), "deviceId": id, "channel": c, "name": name, "site": store.Str(d, "site"),
 				"online": s.onlineState(id), "problem": s.deviceProblem(d), "codecMain": cm, "codecSub": cs,
+				"record": d["record"] != false,
 			})
 		}
 	}
@@ -396,7 +397,13 @@ func (s *Server) checkDevice(d store.Obj) {
 	}
 	// cameras added before details were collected get them once, automatically
 	if s.loginResult(id) == "ok" {
-		if info, ok := d["info"].(map[string]any); !ok || store.Str(info, "fetchedAt") == "" {
+		info, ok := d["info"].(map[string]any)
+		stale := !ok || store.Str(info, "fetchedAt") == ""
+		if !stale && info["main"] == nil { // read by a version that did not know this brand's resolution: ask once per run
+			_, asked := s.infoAsked.LoadOrStore(id, true)
+			stale = !asked
+		}
+		if stale {
 			s.refreshInfo(id)
 		}
 	}

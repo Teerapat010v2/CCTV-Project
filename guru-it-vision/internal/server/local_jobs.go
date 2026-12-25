@@ -58,6 +58,7 @@ func (s *Server) checkAll() {
 		}(st)
 	}
 	wg.Wait()
+	media.SyncIncident(s.incidentWanted()) // cameras that went away or came back
 }
 
 func (s *Server) every(d time.Duration, f func()) {
@@ -104,6 +105,8 @@ func (s *Server) startBackground() {
 	if p := store.Str(set, "aiProfile"); p != "" {
 		media.SetProfile(p) // ignored if that model is not installed
 	}
+	startIncident()
+	s.after(time.Minute, hub.DefaultUpdater.EndTrial) // still running: keep this version
 	go s.checkAll()
 	s.resync()
 	autoCheck := func(install bool) {
@@ -127,13 +130,14 @@ func (s *Server) startBackground() {
 	s.every(30*time.Second, s.checkAll)
 	s.every(time.Minute, s.resync) // re-adds streams if go2rtc restarted
 	s.every(30*time.Second, media.Watchdog)
+	s.every(30*time.Second, s.checkHealth)
 	s.every(10*time.Minute, s.runCleanup)
 	s.after(20*time.Second, s.runCleanup)
 }
 
 func (s *Server) stopAll() {
 	var wg sync.WaitGroup
-	for _, f := range []func(){media.StopRecorders, media.StopWarmer, media.StopDetect, hub.Stop} {
+	for _, f := range []func(){media.StopRecorders, media.StopWarmer, media.StopDetect, media.StopIncident, hub.Stop} {
 		wg.Add(1)
 		go func(f func()) { defer wg.Done(); f() }(f)
 	}

@@ -12,8 +12,8 @@ import (
 )
 
 var (
-	devIDPath     = regexp.MustCompile(`^/api/devices/([a-f0-9]{8})(?:/(info|set-codec|camera))?$`)
-	genericNameRE = regexp.MustCompile(`(?i)^(ip ?camera|ipc|camera ?0*1|nvr|dvr)$`)
+	devIDPath     = regexp.MustCompile(`^/api/devices/([a-f0-9]{8})(?:/(info|set-codec|camera|record))?$`)
+	genericNameRE = regexp.MustCompile(`(?i)^(ip ?camera|ipc|ipdome|cam(era)? ?0*1|channel ?0*1|ช่อง ?0*1|กล้อง ?0*1|nvr|dvr)$`)
 	macRE         = regexp.MustCompile(`(?i)^([0-9a-f]{2}[:-]){5}[0-9a-f]{2}$`)
 	ipv4RE        = regexp.MustCompile(`^\d+\.\d+\.\d+\.\d+$`)
 )
@@ -113,6 +113,28 @@ func (s *Server) devicesAPI(w http.ResponseWriter, r *http.Request, p string, wh
 		send(w, 200, out)
 		return true, nil
 
+	case sub == "record" && m == "PUT": // the "record all the time" button: nothing else about the camera changes
+		if d == nil {
+			return true, fail(404, "ไม่พบอุปกรณ์")
+		}
+		b, err := readJSON(r)
+		if err != nil {
+			return true, err
+		}
+		on, ok := b["on"].(bool)
+		if !ok {
+			return true, fail(400, "ข้อมูลไม่ถูกต้อง")
+		}
+		replaceDevice(id, func(x store.Obj) store.Obj { n := cloneObj(x); n["record"] = on; return n })
+		word := "off"
+		if on {
+			word = "on"
+		}
+		s.audit("settings", who, store.Obj{"action": "recording " + word + " " + store.Str(d, "name")})
+		s.resync()
+		send(w, 200, store.Obj{"ok": true, "record": on})
+		return true, nil
+
 	case sub == "camera":
 		if d == nil {
 			return true, fail(404, "ไม่พบอุปกรณ์")
@@ -159,6 +181,21 @@ func (s *Server) devicesAPI(w http.ResponseWriter, r *http.Request, p string, wh
 	return false, nil
 }
 
+// nameInCamera is the name someone gave the camera itself, "" when it still has the maker's default.
+// A recorder is not named after its first camera.
+func nameInCamera(info store.Obj, channels int) string {
+	keys := []string{"channelName", "deviceName"}
+	if channels > 1 {
+		keys = keys[1:]
+	}
+	for _, k := range keys {
+		if n := truncRunes(strings.TrimSpace(field(info, k)), 60); n != "" && !genericNameRE.MatchString(n) && n != field(info, "serial") {
+			return n
+		}
+	}
+	return ""
+}
+
 func (s *Server) deviceAdd(w http.ResponseWriter, r *http.Request, who store.Obj) error {
 	body, err := readJSON(r)
 	if err != nil {
@@ -185,11 +222,11 @@ func (s *Server) deviceAdd(w http.ResponseWriter, r *http.Request, who store.Obj
 	s.resync()
 	id := store.Str(d, "id")
 	withInfo := s.refreshInfo(id)
-	// bulk add: use the name set inside the camera (e.g. "Front Gate") when there is one
+	// found by a scan and not named by hand: use the name set inside the camera (e.g. "Front Gate") when there is one
 	if withInfo != nil && truthy(body["autoName"]) {
 		if info, ok := withInfo["info"].(map[string]any); ok {
-			name := truncRunes(strings.TrimSpace(field(info, "deviceName")), 60)
-			if name != "" && !genericNameRE.MatchString(name) {
+			name := nameInCamera(info, cam.ChannelCount(d))
+			if name != "" {
 				withInfo = cloneObj(withInfo)
 				withInfo["name"] = name
 				replaceDevice(id, func(x store.Obj) store.Obj { n := cloneObj(x); n["name"] = name; return n })
@@ -207,6 +244,15 @@ func (s *Server) deviceEdit(w http.ResponseWriter, r *http.Request, prev store.O
 	body, err := readJSON(r)
 	if err != nil {
 		return err
+	}
+	if strings.TrimSpace(field(body, "name")) == "" { // left empty: the name in the camera, or its address
+		info, _ := prev["info"].(map[string]any)
+		for _, n := range []string{nameInCamera(info, cam.ChannelCount(prev)), field(body, "host"), store.Str(prev, "name")} {
+			if n != "" {
+				body["name"] = n
+				break
+			}
+		}
 	}
 	d, err := cam.Normalize(body, prev)
 	if err != nil {

@@ -13,7 +13,7 @@ function loadPlayer() {
 const PROBLEM_TEXT = {
   'bad-password': 'รหัสผ่านกล้องไม่ถูกต้อง',
   'not-found': 'ไม่พบช่องภาพ — เช็กยี่ห้อหรือจำนวนช่อง',
-  offline: 'กล้องออฟไลน์ / เชื่อมต่อไม่ได้',
+  offline: 'กล้องออฟไลน์',
 };
 const NO_VIDEO_TEXT = 'ยังไม่มีภาพ — ถ้ากล้องตั้งเป็น H.265 ให้กด SD หรือตั้งกล้องเป็น H.264';
 
@@ -45,7 +45,7 @@ function playIn(container, cam, quality) {
 }
 
 function problemHtml(problem) {
-  const fix = state.me && state.me.role === 'admin' && problem !== 'offline' ? '<br><small>แก้ไขได้ที่แท็บอุปกรณ์</small>' : '';
+  const fix = state.me && state.me.role === 'admin' && problem !== 'offline' ? '<br><small>แก้ไขได้ที่เมนูกล้อง</small>' : '';
   return `<div class="tile-msg bad"><div>⚠ ${esc(PROBLEM_TEXT[problem] || problem)}${fix}</div></div>`;
 }
 

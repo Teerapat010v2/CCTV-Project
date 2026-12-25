@@ -191,6 +191,13 @@ func TestReadInfoDahua(t *testing.T) {
 			fmt.Fprint(w, "vendor=Dahua\r\n")
 		case "getMachineName":
 			fmt.Fprint(w, "name=Lobby=1\r\n")
+		case "getConfig":
+			if r.URL.Query().Get("name") == "ChannelTitle" {
+				fmt.Fprint(w, "table.ChannelTitle[0].Name=Back door\r\n")
+				return
+			}
+			v := "table.Encode[0].MainFormat[0].Video."
+			fmt.Fprint(w, v+"Width=2688\r\n"+v+"Height=1520\r\n"+v+"FPS=20\r\n"+v+"Compression=H.265\r\n"+v+"BitRate=4096\r\n"+v+"GOP=40\r\n")
 		default:
 			w.WriteHeader(404)
 		}
@@ -202,6 +209,9 @@ func TestReadInfoDahua(t *testing.T) {
 	info := ReadInfoWith(context.Background(), d, ReadOptions{HTTPPort: p, ONVIFPort: p})
 	if info["source"] != "Dahua CGI" || info["model"] != "IPC-HFW1" || info["serial"] != "4K0123" || info["manufacturer"] != "Dahua" ||
 		info["firmware"] != "2.800.0000000.0.R, Build Date: 2020-01-01" || info["deviceName"] != "Lobby=1" || info["hardware"] != "1.00" {
+		t.Fatalf("%v", info)
+	}
+	if main, _ := info["main"].(store.Obj); main["resolution"] != "2688×1520" || main["codec"] != "H265" || main["fps"] != 20.0 || info["sub"] != nil || info["channelName"] != "Back door" {
 		t.Fatalf("%v", info)
 	}
 	// hint "Imou" tries dahua first
@@ -254,6 +264,16 @@ func TestReadInfoONVIFWithWSSecurity(t *testing.T) {
 	info := ReadInfoWith(context.Background(), d, ReadOptions{HTTPPort: p, ONVIFPort: p})
 	if info["source"] != "ONVIF" || info["manufacturer"] != "Acme" || info["model"] != "X1" || info["serial"] != "SN9" || info["firmware"] != "1.2" || info["hardware"] != "HW" {
 		t.Fatalf("%v", info)
+	}
+}
+
+func TestOnvifStreams(t *testing.T) {
+	c := newOnvifCam(t)
+	got := onvifStreams(context.Background(), c.device("onvif-pw-res"))
+	main, _ := got["main"].(store.Obj)
+	sub, _ := got["sub"].(store.Obj)
+	if main["resolution"] != "1920×1080" || main["codec"] != "H264" || sub["resolution"] != "640×360" {
+		t.Fatalf("%v", got)
 	}
 }
 
